@@ -948,7 +948,8 @@ workouts:[
 {id:'w7d1',week:7,day:'День 1',date:'03.12.2026',weekday:'Четверг',title:'Присед тяжело + Жим',subtitle:'Неделя 7 — Субмаксимумы',duration:'до 120 мин',meta:'87,5%',type:'squat',note:NH,quote:'«На пределе ты узнаёшь, кто ты».',warmup:WARMUP_KAZ,code:'пицца',aphorism:'«Пицца — тоже круг».',lifts:[{name:'1. Приседания со штангой',lift:'squat',sets:[S(40,5),S(50,5),S(60,5),S(82.5,2),S(87.5,2),S(87.5,2),S(87.5,2)]},{name:'2. Жим лёжа с паузой 2 сек',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(82.5,2),S(87.5,2),S(87.5,2),S(87.5,2)]}],accessories:[{title:'3. Суперсет A · 3 круга',items:['Полуприсед со штангой: 3×3','Подтягивания: 3×10']},{title:'4. Суперсет B · 3 круга',items:['Разгибание рук с гантелью: 3×10','Планка: 2×1 мин']},{title:'5. Заминка',items:['Растяжка','Подъём ног в висе: 3×12']}]},
 {id:'w7d2',week:7,day:'День 2',date:'06.12.2026',weekday:'Воскресенье',title:'Тяга субмакс + Жим лёгкий',subtitle:'Неделя 7 — Субмаксимумы',duration:'100–110 мин',meta:'90%',type:'dead',note:NH,quote:'«Скорость — друг силы».',warmup:WARMUP_KAZ,code:'гостиница',aphorism:'«В гостинице отдыхают».',lifts:[{name:'1. Тяга становая',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(82.5,2),S(87.5,2),S(87.5,2),S(90,1)]},{name:'2. Жим лёжа скоростной',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(72.5,3),S(72.5,3),S(72.5,3),S(72.5,3)]}],accessories:[{title:'3. Суперсет A · 3 круга',items:['Тяга гантели к поясу: 3×8','Махи гантелями: 3×12']},{title:'4. Суперсет B · 3 круга',items:['Махи гирей: 3×8','Боковая планка: 2×45 сек']},{title:'5. Заминка',items:['10–15 мин растяжка','Русские скручивания: 3×15']}]},
 {id:'w8d1',week:8,day:'День 1',date:'10.12.2026',weekday:'Четверг',title:'Проходка — присед и жим',subtitle:'Неделя 8 — Проходка',duration:'90–120 мин',meta:'Тест 1ПМ',type:'test',note:NT,quote:'«Сегодня не тренировка. Сегодня — проверка».',warmup:WARMUP_STD,code:'сумка',aphorism:'«Сумку собрал — и на проходку».',lifts:[{name:'1. Приседания соревновательные',lift:'squat',sets:[S(40,5),S(50,5),S(60,3),S(70,2),S(80,1),S(90,1),R(95,1,103),R(105,1,105)]},{name:'2. Жим лёжа соревновательный',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(70,2),S(80,1),S(90,1),R(95,1,103),R(105,1,105)]}],accessories:[{title:'3. Заминка',items:['Пресс лёжа: 2×15','Растяжка']}]},
-{id:'w8d2',week:8,day:'День 2',date:'13.12.2026',weekday:'Воскресенье',title:'Проходка — тяга',subtitle:'Неделя 8 — Проходка',duration:'80–100 мин',meta:'Тест 1ПМ',type:'test',note:NT,quote:'«Тяга не врёт».',warmup:WARMUP_KAZ,code:'кирпичи',aphorism:'«Дом строится по кирпичику».',lifts:[{name:'1. Тяга становая',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(70,2),S(80,1),S(90,1),R(95,1,102.5)]}],accessories:[{title:'2. Восстановление',items:['Подтягивания: 3×8','Жим гантелей стоя: 3×10','Пресс/планка: 2×1 мин']},{title:'3. Заминка',items:['Растяжка — 10 мин','Подъём ног в висе: 3×12']}]}
+{id:'w8d2',week:8,day:'День 2',date:'13.12.2026',weekday:'Воскресенье',title:'Проходка — тяга',subtitle:'Неделя 8 — Проходка',duration:'80–100 мин',meta:'Тест 1ПМ',type:'test',note:NT,quote:'«Тяга не врёт».',warmup:WARMUP_KAZ,code:'кирпичи',aphorism:'«Дом строится по кирпичику».',lifts:[{name:'1. Тяга становая',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(70,2),S(80,1),S(90,1),R(95,1,102.5)]}],accessories:[{title:'2. Восстановление',items:['Подтягивания: 3×8','Жим гантелей стоя: 3×10','Пресс/планка: 2×1 мин']},{title:'3. Заминка',items:['Растяжка — 10 мин','Подъём ног в висе: 3×12']}]},
+{id:'w9d1',week:9,day:'День 1',date:'17.12.2026',weekday:'Четверг',title:'Тренировка 17',subtitle:'Неделя 9',duration:'',meta:'',type:'squat',note:'',quote:'',code:'',aphorism:'',blocks:[]}
 ]
 };
 })();
@@ -2144,6 +2145,13 @@ function buildBlocksFromOld(w, prefix){
 function migrateAllData(){
   try{
     var changed = false;
+    // Existing browsers and the cloud may still have the original 16 workouts.
+    if(WORKOUTS.some(function(w){ return w.id === 'w8d2'; }) &&
+       !WORKOUTS.some(function(w){ return w.id === 'w9d1' || w.date === '17.12.2026'; })){
+      var card = SEED.workouts.find(function(w){ return w.id === 'w9d1'; });
+      WORKOUTS.push(JSON.parse(JSON.stringify(card)));
+      changed = true;
+    }
     WORKOUTS.forEach(function(w){
       if(!w.blocks){ w.blocks = buildBlocksFromOld(w, w.id); changed = true; }
     });
