@@ -979,13 +979,13 @@ function strengthLift(name,lift,scheme){
 }
 var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
   return [0,1].map(function(day){
-    var date = new Date(Date.UTC(2027,0,14 + index * 7 + day * 3));
+    var date = new Date(Date.UTC(2027,0,7 + index * 7 + day * 3));
     var last = index === 7;
     var lighter = index === 4 || last;
     var accessories = day ? [] : ['Тяга горизонтального блока: 3 × 10'];
     if(!lighter) accessories.push(day ? 'Сгибание ног: 2 × 10–12' : 'Планка: 3 × 30–45 сек');
     return {
-      id:'base27-w' + (index+1) + 'd' + (day+1), courseId:'strength-base-2027',
+      calendarVersion:2, id:'base27-w' + (index+1) + 'd' + (day+1), courseId:'strength-base-2027',
       week:index+1, day:'День ' + (day+1),
       date:date.toISOString().slice(0,10).split('-').reverse().join('.'),
       weekday:day ? 'Воскресенье' : 'Четверг',
@@ -2234,6 +2234,22 @@ function migrateAllData(){
       WORKOUTS.push(JSON.parse(JSON.stringify(card)));
       changed = true;
     }
+    WORKOUTS.forEach(function(w){
+      if(w.courseId !== 'strength-base-2027' || w.calendarVersion >= 2) return;
+      var seed = SEED.workouts.find(function(item){ return item.id === w.id; });
+      if(!seed) return;
+      var oldDate = new Date(seed.date.split('.').reverse().join('-') + 'T00:00:00Z');
+      oldDate.setUTCDate(oldDate.getUTCDate()+7);
+      if(w.date === oldDate.toISOString().slice(0,10).split('-').reverse().join('.')){
+        USERS.forEach(function(user){
+          var override = user.overrides?.[w.id];
+          if(override && override.date === w.date) override.date = seed.date;
+        });
+        w.date = seed.date;
+      }
+      w.calendarVersion = 2;
+      changed = true;
+    });
     var ids = new Set(WORKOUTS.map(function(w){return w.id;}));
     SEED.workouts.forEach(function(w){
       if(w.courseId === 'strength-base-2027' && !ids.has(w.id)){
