@@ -982,8 +982,8 @@ var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
     var date = new Date(Date.UTC(2027,0,7 + index * 7 + day * 3));
     var last = index === 7;
     var lighter = index === 4 || last;
-    var accessories = day ? [] : ['Тяга горизонтального блока: 3 × 10'];
-    if(!lighter) accessories.push(day ? 'Сгибание ног: 2 × 10–12' : 'Планка: 3 × 30–45 сек');
+    var accessories = day ? [] : ['Горизонтальная тяга на кольцах: 3 × 10'];
+    if(!lighter) accessories.push(day ? 'Сгибание ног лёжа, пятки в кольцах: 2 × 10–12' : 'Планка: 3 × 30–45 сек');
     return {
       calendarVersion:2, id:'base27-w' + (index+1) + 'd' + (day+1), courseId:'strength-base-2027',
       week:index+1, day:'День ' + (day+1),
@@ -2224,6 +2224,25 @@ function buildBlocksFromOld(w, prefix){
   }
   return blocks;
 }
+function adaptGymAccessories(plan, seed){
+  if(!plan || !seed) return false;
+  var old = ['Тяга горизонтального блока: 3 × 10', 'Сгибание ног: 2 × 10–12'];
+  var changed = false;
+  var next = seed.accessories?.[0]?.items?.[0];
+  if(!next) return false;
+  var prev = old[seed.id.endsWith('d1') ? 0 : 1];
+  var items = plan.accessories?.[0]?.items;
+  if(items?.[0] === prev){ items[0] = next; changed = true; }
+  (plan.blocks || []).forEach(function(block){
+    (block.items || []).forEach(function(item){
+      if(item.id === seed.id + '_acc0_0' && item.type === 'text' && item.text === prev && item.name === prev){
+        item.name = item.text = next;
+        changed = true;
+      }
+    });
+  });
+  return changed;
+}
 function migrateAllData(){
   try{
     var changed = false;
@@ -2268,6 +2287,12 @@ function migrateAllData(){
           if(o && !o.blocks){ o.blocks = buildBlocksFromOld(o, did); changed = true; }
         });
       }
+    });
+    SEED.workouts.filter(function(w){return w.courseId === 'strength-base-2027';}).forEach(function(seed){
+      if(adaptGymAccessories(WORKOUTS.find(function(w){return w.id === seed.id;}),seed)) changed = true;
+      USERS.forEach(function(u){
+        if(adaptGymAccessories(u.overrides?.[seed.id],seed)) changed = true;
+      });
     });
     if(changed) saveLocalData();
   }catch(e){ console.error('migrateAllData error:', e); }
