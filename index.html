@@ -454,6 +454,19 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
 .training-history-table th,.training-history-table td{padding:6px;border-bottom:1px solid var(--border);vertical-align:top}
 .training-history-table caption{text-align:left;font-weight:800;padding:8px 0}
 .training-history-detail{margin:8px 0;color:var(--text)}
+
+.course-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0}
+.course-option{display:grid;gap:7px;align-content:start;text-align:left;background:var(--card);color:var(--text);border:2px solid var(--border);border-radius:14px;padding:14px;font:inherit;cursor:pointer}
+.course-option[aria-pressed=true]{border-color:var(--accent)}
+.course-option small,.course-context,.course-calendar p{color:var(--text-muted);font-size:13px}
+.course-context{margin:0 0 14px}
+.course-calendar{max-width:620px;background:var(--card);padding:14px;border:1px solid var(--border);border-radius:12px}
+.course-calendar label{display:block;font-weight:800;margin-bottom:8px}
+.course-date-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.course-date-controls input{font:inherit;background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px}
+.course-date-controls button{margin:0}
+#tab-courses{padding:0 12px}
+button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font-family:inherit}
 </style>
 </head>
 <body>
@@ -703,6 +716,7 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
   </div>
   <div class="admin-tabs-nav">
     <button class="admin-tab active" data-admin-tab="users">👥 Пользователи</button>
+    <button class="admin-tab" data-admin-tab="courses">Курсы</button>
     <button class="admin-tab" data-admin-tab="workouts">🏋️ Тренировки</button>
     <button class="admin-tab" data-admin-tab="analytics">📊 Аналитика</button>
     <button class="admin-tab" data-admin-tab="history">📜 История</button>
@@ -720,9 +734,24 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
     </div>
   </div>
 
+  <div class="admin-panel" id="admin-panel-courses">
+    <h2>Курсы</h2>
+    <div id="admin-course-list" class="course-list"></div>
+    <form id="course-calendar-form" class="course-calendar" hidden>
+      <label for="course-start-date">Старт курса «Силовая база после проходки»</label>
+      <div class="course-date-controls">
+        <input type="date" id="course-start-date" required>
+        <button type="submit" class="admin-med-btn">Сохранить расписание</button>
+      </div>
+      <p>Выбери четверг. Вторые тренировки недели пройдут по воскресеньям. После правок опубликуй программу в облако.</p>
+      <p id="course-calendar-status" role="status"></p>
+    </form>
+  </div>
+
   <div class="admin-panel" id="admin-panel-workouts">
     <div id="admin-workout-list">
       <h2>Тренировки</h2>
+      <p id="admin-workouts-course" class="course-context"></p>
       <div class="alert-box" style="margin-bottom:16px;"><b>💡 Персональные правки:</b> в селекторе ниже выберите ученика, чтобы редактировать его программу отдельно. Дни с персональными правками помечены 🎯.</div>
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <label style="font-weight:800;font-size:13px;color:var(--text);">Редактировать для:</label>
@@ -741,6 +770,7 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
 
   <div class="admin-panel" id="admin-panel-analytics">
     <h2>📊 Аналитика по атлетам</h2>
+    <p id="admin-analytics-course" class="course-context"></p>
     <div style="background:var(--card);border:2px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
         <div style="font-size:15px;font-weight:900;">📨 Кто прислал обратную связь</div>
@@ -800,10 +830,15 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
   <div class="day-selector" id="day-selector"></div>
   <div class="tabs">
     <div class="tab active" data-tab="workout">🏋️ Тренировка</div>
+    <button type="button" class="tab" data-tab="courses">Курсы</button>
     <div class="tab" data-tab="settings">⚙️ 1ПМ / Профиль</div>
     <div class="tab" data-tab="reference">📖 Справочная</div>
     <div class="tab" data-tab="theme">🎨 Тема</div>
   </div>
+
+  <section class="tab-content" id="tab-courses" aria-label="Курсы">
+    <div id="student-course-list" class="course-list"></div>
+  </section>
 
   <div class="tab-content active" id="tab-workout">
     <div class="lock-banner" id="lock-banner" style="display:none;">
@@ -928,6 +963,52 @@ var NH='<b>Цель:</b> тяжелее база, но без отказа. Ос
 var NT='<b>Цель:</b> проходка. Тщательная разминка.';
 function S(p,r){return{pct:p,reps:r};}
 function R(p,r,m){return{pct:p,reps:r,pctMax:m};}
+
+var BASE_CYCLE = [
+  {phase:'Возвращение к нагрузке',rpe:'6–7',primary:[3,5,67.5],bench:[3,5,65],pause:[3,4,62.5],light:[2,5,60]},
+  {phase:'Возвращение к нагрузке',rpe:'6–7',primary:[4,5,70],bench:[3,5,67.5],pause:[3,4,65],light:[2,5,62.5]},
+  {phase:'Рабочий объём',rpe:'7–8',primary:[4,5,72.5],bench:[4,5,70],pause:[3,4,67.5],light:[3,4,62.5]},
+  {phase:'Рабочий объём',rpe:'7–8',primary:[4,4,77.5],bench:[4,4,75],pause:[3,4,70],light:[3,4,65]},
+  {phase:'Разгрузка',rpe:'6',primary:[2,4,65],bench:[2,4,65],pause:[2,3,60],light:[2,3,57.5]},
+  {phase:'Силовая работа',rpe:'7–8',primary:[3,3,80],bench:[3,3,77.5],pause:[3,3,70],light:[2,3,62.5]},
+  {phase:'Силовая работа',rpe:'7–8',primary:[3,2,85],bench:[3,2,82.5],pause:[3,3,72.5],light:[2,3,62.5]},
+  {phase:'Контрольная тройка',rpe:'8',primary:[1,3,85],bench:[1,3,85],pause:[2,3,60],light:[2,3,55]}
+];
+function strengthLift(name,lift,scheme){
+  return {name:name,lift:lift,sets:Array.from({length:scheme[0]},function(){return S(scheme[2],scheme[1]);})};
+}
+var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
+  return [0,1].map(function(day){
+    var date = new Date(Date.UTC(2027,0,14 + index * 7 + day * 3));
+    var last = index === 7;
+    var lighter = index === 4 || last;
+    var accessories = day ? [] : ['Тяга горизонтального блока: 3 × 10'];
+    if(!lighter) accessories.push(day ? 'Сгибание ног: 2 × 10–12' : 'Планка: 3 × 30–45 сек');
+    return {
+      id:'base27-w' + (index+1) + 'd' + (day+1), courseId:'strength-base-2027',
+      week:index+1, day:'День ' + (day+1),
+      date:date.toISOString().slice(0,10).split('-').reverse().join('.'),
+      weekday:day ? 'Воскресенье' : 'Четверг',
+      title:day ? 'Тяга + Жим с паузой + Лёгкий присед' : 'Присед + Жим',
+      subtitle:'Неделя ' + (index+1) + ' — ' + week.phase,
+      duration:lighter ? '60–75 мин' : '75–100 мин',
+      meta:'Основные подходы · RPE ' + week.rpe, type:day ? 'dead' : 'squat',
+      note:'Проценты — ориентир от актуального 1ПМ. Подбери вес под целевое усилие, указав фактические вес, повторы и RPE в карточке подхода.' +
+        (last ? ' Контрольная тройка на RPE 8. Для лёгких подходов держи RPE не выше 6.' : ''),
+      quote:'', code:'', aphorism:'',
+      warmup:['5–8 минут лёгкой общей разминки','Перед каждым основным движением сделай несколько разминочных подходов с постепенным увеличением веса'],
+      lifts:day ? [
+        strengthLift('Тяга становая','dead',week.primary),
+        strengthLift('Жим лёжа с паузой 2 сек','bench',week.pause),
+        strengthLift('Приседания со штангой','squat',week.light)
+      ] : [
+        strengthLift('Приседания со штангой','squat',week.primary),
+        strengthLift('Жим лёжа','bench',week.bench)
+      ],
+      accessories:accessories.length ? [{title:'Подсобные упражнения',items:accessories}] : []
+    };
+  });
+});
 return{
 users:[
 {pin:'1',name:'Александр Филимонов',squat:137,bench:94,dead:155,masterCode:''},{pin:'2',name:'Алексей Кудрявцев',squat:50,bench:40,dead:85,masterCode:''},{pin:'3',name:'Андрей Корзов',squat:200,bench:110,dead:210,masterCode:''},{pin:'4',name:'Артем Леденцов',squat:147,bench:85,dead:155,masterCode:''},{pin:'5',name:'Дарья Мельникова',squat:100,bench:70,dead:125,masterCode:''},{pin:'6',name:'Дмитрий Русаков',squat:110,bench:90,dead:150,masterCode:''},{pin:'7',name:'Дмитрий Су',squat:180,bench:130,dead:200,masterCode:''},{pin:'8',name:'Евгения Титова',squat:108,bench:67.5,dead:130,masterCode:''},{pin:'9',name:'Елена Штанг',squat:90,bench:63,dead:115,masterCode:''},{pin:'10',name:'Ирина Воложенина',squat:85,bench:60,dead:95,masterCode:''},{pin:'11',name:'Ирина Ольховская',squat:133,bench:75,dead:155,masterCode:''},{pin:'12',name:'Наиль Салахов',squat:130,bench:100,dead:180,masterCode:''},{pin:'13',name:'Наталья Сударева',squat:90,bench:55,dead:102,masterCode:''},{pin:'14',name:'Роман Шаров',squat:170,bench:140,dead:200,masterCode:''},{pin:'15',name:'Степан Ким',squat:130,bench:85,dead:140,masterCode:''},{pin:'16',name:'Татьяна Покосева',squat:80,bench:50,dead:90,masterCode:''},{pin:'17',name:'Юлия Артеменко',squat:55,bench:40,dead:106,masterCode:''}
@@ -949,7 +1030,8 @@ workouts:[
 {id:'w7d2',week:7,day:'День 2',date:'06.12.2026',weekday:'Воскресенье',title:'Тяга субмакс + Жим лёгкий',subtitle:'Неделя 7 — Субмаксимумы',duration:'100–110 мин',meta:'90%',type:'dead',note:NH,quote:'«Скорость — друг силы».',warmup:WARMUP_KAZ,code:'гостиница',aphorism:'«В гостинице отдыхают».',lifts:[{name:'1. Тяга становая',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(82.5,2),S(87.5,2),S(87.5,2),S(90,1)]},{name:'2. Жим лёжа скоростной',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(72.5,3),S(72.5,3),S(72.5,3),S(72.5,3)]}],accessories:[{title:'3. Суперсет A · 3 круга',items:['Тяга гантели к поясу: 3×8','Махи гантелями: 3×12']},{title:'4. Суперсет B · 3 круга',items:['Махи гирей: 3×8','Боковая планка: 2×45 сек']},{title:'5. Заминка',items:['10–15 мин растяжка','Русские скручивания: 3×15']}]},
 {id:'w8d1',week:8,day:'День 1',date:'10.12.2026',weekday:'Четверг',title:'Проходка — присед и жим',subtitle:'Неделя 8 — Проходка',duration:'90–120 мин',meta:'Тест 1ПМ',type:'test',note:NT,quote:'«Сегодня не тренировка. Сегодня — проверка».',warmup:WARMUP_STD,code:'сумка',aphorism:'«Сумку собрал — и на проходку».',lifts:[{name:'1. Приседания соревновательные',lift:'squat',sets:[S(40,5),S(50,5),S(60,3),S(70,2),S(80,1),S(90,1),R(95,1,103),R(105,1,105)]},{name:'2. Жим лёжа соревновательный',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(70,2),S(80,1),S(90,1),R(95,1,103),R(105,1,105)]}],accessories:[{title:'3. Заминка',items:['Пресс лёжа: 2×15','Растяжка']}]},
 {id:'w8d2',week:8,day:'День 2',date:'13.12.2026',weekday:'Воскресенье',title:'Проходка — тяга',subtitle:'Неделя 8 — Проходка',duration:'80–100 мин',meta:'Тест 1ПМ',type:'test',note:NT,quote:'«Тяга не врёт».',warmup:WARMUP_KAZ,code:'кирпичи',aphorism:'«Дом строится по кирпичику».',lifts:[{name:'1. Тяга становая',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(70,2),S(80,1),S(90,1),R(95,1,102.5)]}],accessories:[{title:'2. Восстановление',items:['Подтягивания: 3×8','Жим гантелей стоя: 3×10','Пресс/планка: 2×1 мин']},{title:'3. Заминка',items:['Растяжка — 10 мин','Подъём ног в висе: 3×12']}]},
-{id:'w9d1',week:9,day:'День 1',date:'17.12.2026',weekday:'Четверг',title:'Тренировка 17',subtitle:'Неделя 9',duration:'',meta:'',type:'squat',note:'',quote:'',code:'',aphorism:'',blocks:[]}
+{id:'w9d1',week:9,day:'День 1',date:'17.12.2026',weekday:'Четверг',title:'Тренировка 17',subtitle:'Неделя 9',duration:'',meta:'',type:'squat',note:'',quote:'',code:'',aphorism:'',blocks:[]},
+...strengthWorkouts
 ]
 };
 })();
@@ -2152,6 +2234,13 @@ function migrateAllData(){
       WORKOUTS.push(JSON.parse(JSON.stringify(card)));
       changed = true;
     }
+    var ids = new Set(WORKOUTS.map(function(w){return w.id;}));
+    SEED.workouts.forEach(function(w){
+      if(w.courseId === 'strength-base-2027' && !ids.has(w.id)){
+        WORKOUTS.push(JSON.parse(JSON.stringify(w)));
+        changed = true;
+      }
+    });
     WORKOUTS.forEach(function(w){
       if(!w.blocks){ w.blocks = buildBlocksFromOld(w, w.id); changed = true; }
     });
@@ -2207,6 +2296,122 @@ function getWorkoutForUser(user, dayId){
   return base;
 }
 function getWorkoutsForUser(user){ return WORKOUTS.map(function(w){ return getWorkoutForUser(user, w.id); }).filter(Boolean); }
+
+var COURSE_CATALOG = [
+  {id:'strength-base-2027', name:'Силовая база после проходки'},
+  {id:'first-cycle', name:'Курс 1 · Силовой цикл и проходка'}
+];
+function workoutCourseId(workout){ return workout.courseId || 'first-cycle'; }
+function coursePreferenceKey(){
+  return isAdmin ? 'pl_admin_course' : storageKey('course');
+}
+function courseWorkouts(courseId){
+  return WORKOUTS.filter(function(workout){ return workoutCourseId(workout) === courseId; });
+}
+function selectedCourse(){
+  var available = COURSE_CATALOG.filter(function(course){ return courseWorkouts(course.id).length; });
+  var preference = localStorage.getItem(coursePreferenceKey());
+  return available.find(function(course){ return course.id === preference; }) || available[0];
+}
+function selectedCourseWorkouts(){
+  var course = selectedCourse();
+  return course ? courseWorkouts(course.id) : [];
+}
+function studentCourseWorkouts(){
+  return selectedCourseWorkouts().map(function(workout){
+    return getWorkoutForUser(currentUser, workout.id);
+  });
+}
+function rememberStudentDay(){
+  localStorage.setItem(storageKey('current'), currentId || '');
+  var course = selectedCourse();
+  if(course) localStorage.setItem(storageKey('current_' + course.id), currentId || '');
+}
+function selectStudentCourseDay(){
+  var course = selectedCourse();
+  var workouts = studentCourseWorkouts();
+  var savedDay = course && localStorage.getItem(storageKey('current_' + course.id));
+  savedDay = savedDay || localStorage.getItem(storageKey('current'));
+  var next = workouts.find(function(workout){ return workout.id === savedDay && isUnlocked(workout); }) ||
+    workouts.find(function(workout){ return isUnlocked(workout); }) || workouts[0];
+  currentId = next ? next.id : null;
+}
+function renderCourseList(containerId){
+  var container = document.getElementById(containerId);
+  var active = selectedCourse();
+  if(!container) return;
+  container.replaceChildren();
+  COURSE_CATALOG.forEach(function(course){
+    var workouts = courseWorkouts(course.id);
+    if(!workouts.length) return;
+    var dates = workouts.map(function(workout){ return parseRuDate(workout.date); })
+      .filter(function(date){ return Number.isFinite(+date); })
+      .sort(function(a,b){ return a-b; });
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'course-option';
+    button.setAttribute('aria-pressed', String(course.id === active?.id));
+    var name = document.createElement('strong');
+    name.textContent = course.name;
+    var details = document.createElement('small');
+    details.textContent = 'Тренировок: ' + workouts.length + (dates.length ?
+      ' · ' + dates[0].toLocaleDateString('ru-RU') + ' — ' + dates[dates.length-1].toLocaleDateString('ru-RU') : '');
+    button.append(name, details);
+    button.addEventListener('click', function(){
+      if(currentUser) saveAllNow();
+      localStorage.setItem(coursePreferenceKey(), course.id);
+      if(isAdmin){
+        document.querySelector('[data-admin-tab="workouts"]').click();
+      }else if(currentUser){
+        selectStudentCourseDay();
+        rememberStudentDay();
+        renderDaySelector();
+        renderAll();
+        renderOverview();
+        document.querySelector('[data-tab="workout"]').click();
+      }
+    });
+    container.append(button);
+  });
+}
+function renderTrainerCourses(){
+  renderCourseList('admin-course-list');
+  var first = courseWorkouts('strength-base-2027').find(function(workout){ return workout.id === 'base27-w1d1'; });
+  var form = document.getElementById('course-calendar-form');
+  form.hidden = !first;
+  document.getElementById('course-start-date').value = first ? first.date.split('.').reverse().join('-') : '';
+  document.getElementById('course-calendar-status').textContent = '';
+}
+function applyCourseCalendar(workouts, users, value){
+  var start = new Date(value + 'T00:00:00Z');
+  if(!Number.isFinite(+start) || start.getUTCDay() !== 4) return false;
+  workouts.forEach(function(workout){
+    var day = Number(workout.id.slice(-1));
+    var date = new Date(start);
+    date.setUTCDate(date.getUTCDate() + (workout.week-1)*7 + (day-1)*3);
+    var next = date.toISOString().slice(0,10).split('-').reverse().join('.');
+    users.forEach(function(user){
+      var override = user.overrides?.[workout.id];
+      if(override && override.date === workout.date) override.date = next;
+    });
+    workout.date = next;
+  });
+  return true;
+}
+document.getElementById('course-calendar-form').addEventListener('submit',function(event){
+  event.preventDefault();
+  if(!isAdmin) return;
+  var status = document.getElementById('course-calendar-status');
+  var before = snapshotBefore();
+  if(!applyCourseCalendar(courseWorkouts('strength-base-2027'), USERS, document.getElementById('course-start-date').value)){
+    status.textContent = 'Выбери дату, которая приходится на четверг.';
+    return;
+  }
+  recordChange('Расписание курса «Силовая база после проходки»',before);
+  saveLocalData();
+  renderTrainerCourses();
+  status.textContent = 'Расписание сохранено. Опубликуй программу в облако, чтобы обновить даты у спортсменов.';
+});
 function userHasOverride(u, id){ return !!(u && u.overrides && u.overrides[id]); }
 
 /* ===== CLOUD ===== */
@@ -2349,6 +2554,7 @@ async function studentPullCloud(){
     var u = USERS.find(function(x){ return x.pin === currentUser.pin; });
     if(!u){ alert('Ваш профиль удалён. Войдите заново.'); logout(); return; }
     currentUser = u;
+    if(!selectedCourseWorkouts().some(function(workout){ return workout.id === currentId; })) selectStudentCourseDay();
     document.getElementById('user-name').textContent = u.name;
     document.getElementById('profile-name').textContent = u.name;
     renderDaySelector();
@@ -2384,12 +2590,8 @@ function loginUser(user){
   if(elSquat) elSquat.value = rm.squat != null ? rm.squat : '';
   if(elBench) elBench.value = rm.bench != null ? rm.bench : '';
   if(elDead) elDead.value = rm.dead != null ? rm.dead : '';
-  var list = getWorkoutsForUser(user);
-  if(!list.length) throw new Error('Нет тренировок в базе');
-  var savedCur = localStorage.getItem('pl_' + user.pin + '_current');
-  var cand = savedCur ? list.find(function(w){ return w.id === savedCur; }) : null;
-  if(!cand || !isUnlocked(cand)) cand = list.find(function(w){ return isUnlocked(w); }) || list[0];
-  currentId = cand.id;
+  selectStudentCourseDay();
+  if(!currentId) throw new Error('Нет тренировок в базе');
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('admin-app').style.display = 'none';
   var app = document.getElementById('app');
@@ -2625,7 +2827,7 @@ function heroSVG(type){
 function renderDaySelector(){
   var sel = document.getElementById('day-selector'); if(!sel) return;
   sel.innerHTML = '';
-  getWorkoutsForUser(currentUser).forEach(function(w){
+  studentCourseWorkouts().forEach(function(w){
     try{
       var unlocked = isUnlocked(w), isActive = w.id === currentId, hasOv = userHasOverride(currentUser, w.id);
       var btn = document.createElement('div');
@@ -2685,7 +2887,7 @@ function goToModalDay(){
   saveAllNow();
   var wasDifferent = (currentId !== w.id);
   currentId = w.id;
-  try{ localStorage.setItem(storageKey('current'), w.id); }catch(e){}
+  try{ rememberStudentDay(); }catch(e){}
   closeDayModal();
   renderAll();
   renderDaySelector();
@@ -2702,11 +2904,11 @@ function lockDayFromModal(){
   var w = getWorkoutForUser(currentUser, modalDayId); if(!w) return;
   markLocked(w); showToast('Закрыто');
   if(currentId === w.id && !isUnlocked(w)){
-    var list = getWorkoutsForUser(currentUser);
+    var list = studentCourseWorkouts();
     var first = list.find(function(x){ return isUnlocked(x); }) || list[0];
     if(first){
       currentId = first.id;
-      try{ localStorage.setItem(storageKey('current'), currentId); }catch(e){}
+      try{ rememberStudentDay(); }catch(e){}
     }
     closeDayModal();
     renderAll();
@@ -2732,7 +2934,7 @@ function renderAll(){
       }
     }
   });
-  var w = getWorkoutForUser(currentUser, currentId) || getWorkoutsForUser(currentUser)[0];
+  var w = getWorkoutForUser(currentUser, currentId) || studentCourseWorkouts()[0];
   if(!w){ console.error('renderAll: no workout'); return; }
   var c = TYPE_COLORS[w.type] || TYPE_COLORS.squat;
   document.documentElement.style.setProperty('--accent', c.accent);
@@ -3024,7 +3226,7 @@ function getTrainingVolumeRows(){
   var selected = getWorkoutForUser(currentUser, currentId);
   if(!selected) return [];
   var rows = [];
-  WORKOUTS.filter(function(workout){ return String(workout.week) === String(selected.week); }).forEach(function(workout){
+  selectedCourseWorkouts().filter(function(workout){ return String(workout.week) === String(selected.week); }).forEach(function(workout){
     var day = getWorkoutForUser(currentUser, workout.id);
     if(!day) return;
     var items = readWorkoutProgress(day.id).items || {};
@@ -3242,7 +3444,7 @@ function renderCurrentLoad(){
 function renderOverview(){
   var grid = document.getElementById('overview-grid'); if(!grid) return;
   grid.innerHTML = '';
-  getWorkoutsForUser(currentUser).forEach(function(w){
+  studentCourseWorkouts().forEach(function(w){
     try{
       var prog = getDayProgress(w.id), unlocked = isUnlocked(w), hasOv = userHasOverride(currentUser, w.id);
       var card = document.createElement('div');
@@ -3265,7 +3467,7 @@ function saveAllNow(){
       bench: elBench ? elBench.value : '',
       dead: elDead ? elDead.value : ''
     }));
-    localStorage.setItem(storageKey('current'), currentId || '');
+    rememberStudentDay();
   }catch(e){}
 }
 
@@ -3296,13 +3498,13 @@ function wipeAllProgress(){
   }
   toRemove.forEach(function(k){ localStorage.removeItem(k); });
   window.__timerStates = {};
-  var list = getWorkoutsForUser(currentUser);
+  var list = studentCourseWorkouts();
   var cw = getWorkoutForUser(currentUser, currentId);
   if(cw && !isUnlocked(cw)){
     var f = list.find(function(x){ return isUnlocked(x); }) || list[0];
     if(f){
       currentId = f.id;
-      localStorage.setItem(storageKey('current'), currentId);
+      rememberStudentDay();
     }
   }
   closeWipeModal();
@@ -3318,6 +3520,7 @@ document.querySelectorAll('.tab').forEach(function(tab){
     document.querySelectorAll('.tab-content').forEach(function(c){ c.classList.remove('active'); });
     tab.classList.add('active');
     document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    if(tab.dataset.tab === 'courses') renderCourseList('student-course-list');
     if(tab.dataset.tab === 'settings'){ renderOverview(); updateRmLockUI(); }
     if(tab.dataset.tab === 'reference'){ try{ renderReferenceGrid(); }catch(e){ console.error('renderReferenceGrid:', e); } }
   });
@@ -3331,6 +3534,7 @@ document.querySelectorAll('.admin-tab[data-admin-tab]').forEach(function(tab){
     tab.classList.add('active');
     panel.classList.add('active');
     try{
+      if(tab.dataset.adminTab === 'courses') renderTrainerCourses();
       if(tab.dataset.adminTab === 'cloud') updateCloudStatus();
       if(tab.dataset.adminTab === 'workouts') renderAdminWorkouts();
       if(tab.dataset.adminTab === 'analytics'){
@@ -3659,6 +3863,7 @@ function adminSaveUsers(){
 
 function renderAdminWorkouts(){
   var grid = document.getElementById('admin-workouts-grid'); if(!grid) return;
+  document.getElementById('admin-workouts-course').textContent = selectedCourse()?.name || '';
   var targetSelect = document.getElementById('admin-target-select');
   if(targetSelect){
     var opts = USERS.map(function(u){
@@ -3668,7 +3873,7 @@ function renderAdminWorkouts(){
   }
   var user = adminTargetPin ? USERS.find(function(u){ return String(u.pin) === String(adminTargetPin); }) : null;
   grid.innerHTML = '';
-  WORKOUTS.forEach(function(w){
+  selectedCourseWorkouts().forEach(function(w){
     try{
       var hasOv = !!(user && user.overrides && user.overrides[w.id]);
       var card = document.createElement('div');
@@ -4007,6 +4212,7 @@ function adminUndo(idx){
   USERS = h[idx].users; WORKOUTS = h[idx].workouts;
   h.splice(idx, 1);
   try{ localStorage.setItem('pl_admin_history', JSON.stringify(h)); }catch(e){}
+  migrateAllData();
   saveLocalData();
   renderAdminUsers(); renderAdminWorkouts(); renderAdminHistory();
   showToast('Отменено');
@@ -4155,27 +4361,6 @@ function analyzeDay(pin, w, entry){
   result.pct = result.total ? Math.round(result.done / result.total * 100) : 0;
   return result;
 }
-function getLocalAthleteSummary(pin){
-  var lastTs = 0, commentCount = 0, rpeCount = 0, adjustCount = 0, daysCount = 0;
-  WORKOUTS.forEach(function(w){
-    try{
-      var base = 'pl_' + pin + '_';
-      var dayHasData = false;
-      var prog = localStorage.getItem(base + 'progress_' + w.id);
-      if(prog){
-        try{ var p = JSON.parse(prog); if(p.items && Object.keys(p.items).length){ dayHasData = true; if(p.savedAt) lastTs = Math.max(lastTs, p.savedAt); } }catch(e){}
-      }
-      var adj = localStorage.getItem(base + 'adjust_' + w.id);
-      if(adj){ var n = parseInt(adj); if(n > 0){ adjustCount++; dayHasData = true; } }
-      var com = localStorage.getItem(base + 'comment_' + w.id);
-      if(com){
-        try{ var c = JSON.parse(com); if(c.text){ commentCount++; dayHasData = true; } if(c.rpe){ rpeCount++; dayHasData = true; } if(c.savedAt) lastTs = Math.max(lastTs, c.savedAt); }catch(e){}
-      }
-      if(dayHasData) daysCount++;
-    }catch(e){}
-  });
-  return {lastTs: lastTs, commentCount: commentCount, rpeCount: rpeCount, adjustCount: adjustCount, daysCount: daysCount};
-}
 function formatAgo(ts){
   if(!ts || ts <= 0) return 'нет данных';
   var diff = Date.now() - ts;
@@ -4196,35 +4381,26 @@ function formatAgo(ts){
 function renderAnalyticsSubmissionsList(){
   var container = document.getElementById('analytics-submissions'); if(!container) return;
   var summary = document.getElementById('analytics-submissions-summary');
-  var infos = USERS.map(function(u){
-    try{
-      var pin = u.pin;
-      var cloudSub = CLOUD_SUBMISSIONS[pin] || {};
-      var cloudStats = cloudSub.stats || {};
-      var localSum = getLocalAthleteSummary(pin);
-      var localStats = getStats(pin);
-
-      var opens = Math.max(cloudStats.opens || 0, localStats.opens || 0);
-      var dayOpens = Math.max(cloudStats.dayOpens || 0, localStats.dayOpens || 0);
-      var firstSeen = 0;
-      if(cloudStats.firstSeen) firstSeen = cloudStats.firstSeen;
-      if(localStats.firstSeen && (!firstSeen || localStats.firstSeen < firstSeen)) firstSeen = localStats.firstSeen;
-
-      var commentCount = Math.max(cloudSub.commentCount || 0, localSum.commentCount || 0);
-      var rpeCount = Math.max(cloudSub.rpeCount || 0, localSum.rpeCount || 0);
-      var adjustCount = Math.max(cloudSub.adjustCount || 0, localSum.adjustCount || 0);
-      var daysCount = Math.max(cloudSub.daysCount || 0, localSum.daysCount || 0);
-      var setEditCount = cloudSub.setEditCount || 0;
-      var lastSubmissionTs = Math.max(cloudSub.ts || 0, localSum.lastTs || 0);
-      var lastSeenTs = Math.max(lastSubmissionTs, cloudStats.lastSeen || 0, localStats.lastSeen || 0);
-
-      var hasSubmission = lastSubmissionTs > 0 || commentCount > 0 || rpeCount > 0 || adjustCount > 0 || daysCount > 0 || setEditCount > 0;
-      var hasData = hasSubmission || opens > 0;
-
-      return {pin: pin, name: u.name, lastSubmissionTs: lastSubmissionTs, lastSeenTs: lastSeenTs, opens: opens, dayOpens: dayOpens, firstSeen: firstSeen, commentCount: commentCount, rpeCount: rpeCount, adjustCount: adjustCount, daysCount: daysCount, setEditCount: setEditCount, hasSubmission: hasSubmission, hasData: hasData};
-    }catch(e){
-      return {pin: u.pin, name: u.name, lastSubmissionTs: 0, lastSeenTs: 0, opens: 0, dayOpens: 0, firstSeen: 0, commentCount: 0, rpeCount: 0, adjustCount: 0, daysCount: 0, setEditCount: 0, hasSubmission: false, hasData: false};
-    }
+  var workouts = selectedCourseWorkouts();
+  var infos = USERS.map(function(user){
+    var data = getAthleteData(user.pin);
+    var info = {pin:user.pin, name:user.name, lastSeenTs:0, commentCount:0, rpeCount:0,
+      adjustCount:0, setEditCount:0, hasData:false};
+    workouts.forEach(function(workout){
+      var entry = data[workout.id];
+      if(!entry) return;
+      var edits = Object.values(entry.setEdits || {}).reduce(function(count,item){
+        return count + Object.keys(item || {}).length;
+      },0);
+      if(!entry.comment && !entry.adjust && !edits && !Object.keys(entry.items || {}).length) return;
+      info.hasData = true;
+      info.lastSeenTs = Math.max(info.lastSeenTs, Number(entry.savedAt) || 0);
+      if(entry.comment?.text) info.commentCount++;
+      if(entry.comment?.rpe) info.rpeCount++;
+      if(entry.adjust) info.adjustCount++;
+      info.setEditCount += edits;
+    });
+    return info;
   });
   infos.sort(function(a, b){
     if(a.hasData && !b.hasData) return -1;
@@ -4232,10 +4408,9 @@ function renderAnalyticsSubmissionsList(){
     return b.lastSeenTs - a.lastSeenTs;
   });
   if(summary){
-    var withData = infos.filter(function(i){ return i.hasSubmission; }).length;
-    var active = infos.filter(function(i){ return i.hasData; }).length;
+    var withData = infos.filter(function(i){ return i.hasData; }).length;
     var withComments = infos.filter(function(i){ return i.commentCount > 0 || i.rpeCount > 0; }).length;
-    summary.innerHTML = 'Активны: <b style="color:var(--text);">' + active + '</b> из ' + USERS.length + ' · прислали: <b style="color:var(--text);">' + withData + '</b> · с обратной связью: <b style="color:var(--text);">' + withComments + '</b>';
+    summary.textContent = 'С данными по курсу: ' + withData + ' из ' + USERS.length + ' · с обратной связью: ' + withComments;
   }
   if(!infos.length){
     container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">Нет атлетов</div>';
@@ -4248,13 +4423,10 @@ function renderAnalyticsSubmissionsList(){
     var ago = formatAgo(a.lastSeenTs);
     var fresh = (Date.now() - a.lastSeenTs) < 24 * 60 * 60 * 1000 && a.lastSeenTs > 0;
     var badges = [];
-    if(a.opens > 0) badges.push('<span class="sc-badge" style="background:#eef4ff;color:#3560d8;border-color:#b8c8f0;">👁 ' + a.opens + '</span>');
-    if(a.dayOpens > 0) badges.push('<span class="sc-badge" style="background:#f5ecff;color:#7a2a8a;border-color:#d4b8f0;">📅 ' + a.dayOpens + '</span>');
     if(a.commentCount > 0) badges.push('<span class="sc-badge comment">💬 ' + a.commentCount + '</span>');
     if(a.rpeCount > 0) badges.push('<span class="sc-badge rpe">💪 ' + a.rpeCount + '</span>');
     if(a.adjustCount > 0) badges.push('<span class="sc-badge adjust">⚖️ ' + a.adjustCount + '</span>');
     if(a.setEditCount > 0) badges.push('<span class="sc-badge" style="background:#fff8e6;color:#b8730a;border-color:#f0c78a;">⚡ ' + a.setEditCount + '</span>');
-    if(!a.hasSubmission) badges.push('<span class="sc-badge" style="background:#f4f6fa;color:var(--text-muted);border-color:var(--border);">только открывал</span>');
     return '<div class="sub-card has-data" onclick="selectAnalyticsAthlete(\'' + esc(a.pin) + '\')">' +
       (fresh ? '<span class="sc-fresh" title="Активность за последние 24 часа"></span>' : '') +
       '<div class="sc-name"><span>' + esc(a.name) + '</span></div>' +
@@ -4268,6 +4440,7 @@ function selectAnalyticsAthlete(pin){
   var content = document.getElementById('analytics-content'); if(content) content.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 function renderAnalytics(){
+  document.getElementById('admin-analytics-course').textContent = selectedCourse()?.name || '';
   try{ renderAnalyticsSubmissionsList(); }catch(e){ console.error('renderAnalyticsSubmissionsList:', e); }
   var sel = document.getElementById('analytics-athlete-select'); if(!sel) return;
   var pin = sel.value;
@@ -4276,9 +4449,10 @@ function renderAnalytics(){
   var user = USERS.find(function(u){ return String(u.pin) === String(pin); });
   if(!user){ container.innerHTML = '<div class="analytics-empty">Атлет не найден.</div>'; return; }
   var data = getAthleteData(pin);
-  var totalDays = WORKOUTS.length;
+  var workouts = selectedCourseWorkouts();
+  var totalDays = workouts.length;
   var completed = 0, inProgress = 0, notStarted = 0, totalPct = 0;
-  WORKOUTS.forEach(function(w){
+  workouts.forEach(function(w){
     try{
       var st = analyzeDay(pin, w, data[w.id]);
       if(st.pct === 100) completed++; else if(st.pct > 0) inProgress++; else notStarted++;
@@ -4309,6 +4483,7 @@ function renderAnalytics(){
     return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
   }
   var html = '<div style="font-size:15px;font-weight:900;margin-bottom:10px;">' + esc(user.name) + ' <span style="color:var(--text-muted);font-weight:700;font-size:13px;">· PIN ' + esc(user.pin) + '</span></div>';
+  html += '<p class="course-context">Активность аккаунта за всё время</p>';
   html += '<div class="analytics-summary" style="margin-bottom:10px;">' +
     '<div class="analytics-stat"><div class="as-num">' + totalOpens + '</div><div class="as-label">👁 Открытий</div></div>' +
     '<div class="analytics-stat"><div class="as-num">' + totalDayOpens + '</div><div class="as-label">📅 Смен дня</div></div>' +
@@ -4331,7 +4506,7 @@ function renderAnalytics(){
     '<div class="load-periods"><button type="button" data-training-tools="strength-history">График силы</button>' +
     '<button type="button" data-training-tools="compare-weeks">Сравнить недели</button></div></section>';
   html += '<div style="font-size:16px;font-weight:900;margin:20px 0 12px;">Детализация по дням</div>';
-  WORKOUTS.forEach(function(w){
+  workouts.forEach(function(w){
     try{
       var st = analyzeDay(pin, w, data[w.id]);
       var cls = st.pct === 100 ? 'completed' : st.pct > 0 ? 'in-progress' : 'not-started';
@@ -4454,7 +4629,8 @@ function getTrainingToolHistory(){
   if(!user) return null;
   var history = [];
   var data = getAthleteData(user.pin);
-  getWorkoutsForUser(user).forEach(function(workout){
+  selectedCourseWorkouts().forEach(function(baseWorkout){
+    var workout = getWorkoutForUser(user, baseWorkout.id);
     var entry = data[workout.id];
     if(!entry) return;
     var items = coachTrainingLoadItems(user, workout, entry, CLOUD_SUBMISSIONS[user.pin]?.ts);
@@ -4504,7 +4680,7 @@ function bindCoachTrainingLoad(card, user, data){
   var buttons = card.querySelectorAll('[data-load-period]');
   var result = card.querySelector('.load-period-result');
   var latest = 0, undated = 0;
-  var trainingRows = WORKOUTS.filter(function(workout){ return data[workout.id]; }).map(function(workout){
+  var trainingRows = selectedCourseWorkouts().filter(function(workout){ return data[workout.id]; }).map(function(workout){
     var day = getWorkoutForUser(user, workout.id) || workout;
     return {day:day, items:coachTrainingLoadItems(user, day, data[workout.id], CLOUD_SUBMISSIONS[user.pin]?.ts)};
   });
