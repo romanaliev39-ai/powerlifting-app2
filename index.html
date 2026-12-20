@@ -513,6 +513,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
       </div>
     </div>
     <div class="modal-aphorism" id="modal-aphorism">—</div>
+    <div id="reading-day"><button type="button" id="reading-pick"></button><button type="button" data-reading>Вся библиотека</button></div>
     <div class="modal-actions">
       <button class="modal-btn secondary" id="modal-cancel">Отмена</button>
       <button class="modal-btn primary" id="modal-go" disabled>Перейти</button>
@@ -730,6 +731,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
     <button class="admin-tab" data-admin-tab="history">📜 История</button>
     <button class="admin-tab" data-admin-tab="cloud">☁️ Облако</button>
     <button class="admin-tab" type="button" data-training-tools>Инструменты</button>
+    <button class="admin-tab" type="button" data-reading>Библиотека</button>
   </div>
 
   <div class="admin-panel active" id="admin-panel-users">
@@ -825,6 +827,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
     <span class="name" id="user-name">—</span>
     <button class="btn-icon" id="refresh-btn" title="Обновить с базы" onclick="studentPullCloud()">🔄</button>
     <button class="logout" type="button" data-training-tools>Инструменты</button>
+    <button class="logout" type="button" data-reading>Библиотека</button>
     <button class="logout" id="logout-btn">Выйти</button>
   </div>
   <div class="hero" id="hero">
@@ -3307,6 +3310,7 @@ function openDayModal(dayId){
   else{ cB.style.display = 'block'; gB.disabled = true; setTimeout(function(){ cI.focus(); }, 250); }
   if(unlocked && mU) lB.style.display = 'flex'; else lB.style.display = 'none';
   document.getElementById('modal-aphorism').textContent = w.aphorism || '';
+  window.pickReading?.(w,modalDayId);
   document.getElementById('day-modal').classList.add('open');
 }
 function closeDayModal(){ document.getElementById('day-modal').classList.remove('open'); modalDayId = null; }
@@ -5415,5 +5419,6 @@ async function adminPullAnalyticsCloud(){
   <div class="training-tools-content"></div>
 </dialog>
 <script src="training-tools.js" defer></script>
+<script src="library.js"></script>
 </body>
 </html>
