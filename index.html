@@ -115,6 +115,12 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
 .exercise-single .es-desc{font-size:12px;color:var(--text-muted);font-weight:600}
 .exercise-single .es-note{font-size:11px;color:var(--text-soft);margin-top:2px;font-style:italic}
 .sets{display:flex;flex-wrap:wrap;gap:8px}
+.exercise.lift-card{display:flex;flex-direction:column;gap:10px}
+.lift-card>.exercise-single{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.lift-card .exercise-title,.lift-card .exercise-adjust{margin:0}
+.lift-series{display:flex;gap:8px;flex-wrap:wrap}
+.lift-series .exercise,.lift-series .sets{display:contents}
+.lift-series .mv-links{flex-basis:100%}
 .set{min-width:96px;padding:10px;background:var(--set-bg);border:2px solid var(--border);border-radius:10px;cursor:pointer;text-align:center;position:relative}
 .set.done{background:linear-gradient(135deg,#e8f8ee,#d4f4e0);border-color:#2ecc71}
 .set.done .kg{color:#1b8c4a}
@@ -468,6 +474,8 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
 #tab-courses{padding:0 12px}
 button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font-family:inherit}
 </style>
+<link rel="stylesheet" href="movements.css?v=2027-6">
+<script src="movements.js?v=2027-6"></script>
 </head>
 <body>
 
@@ -870,12 +878,21 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
       <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
     </div>
 
-    <section class="card load-card" id="student-training-load" aria-live="polite" aria-label="Тоннаж тренировки"></section>
-    <div class="card" id="comment-card" style="display:none;">
+    <section class="card load-card" aria-label="Итоги тренировки">
+    <div id="student-training-load" aria-live="polite"></div>
+    <div id="comment-card" style="display:none;margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <div id="day-feedback" hidden>
+        <div class="we-field"><label for="day-minutes">Полная длительность с разминкой, мин</label>
+          <input type="number" id="day-minutes" inputmode="numeric" min="1" max="1440" placeholder="Можно уточнить вручную" onchange="saveWorkoutComment()">
+        </div>
+        <div class="we-field"><label for="day-feeling">Самочувствие после тренировки</label>
+          <select id="day-feeling" onchange="saveWorkoutComment()"><option value="">Не указано</option><option>Отличное</option><option>Хорошее</option><option>Нормальное</option><option>Усталость</option><option>Плохое</option></select>
+        </div>
+      </div>
       <div style="font-size:15px;font-weight:800;margin-bottom:4px;">💬 Отзыв о тренировке</div>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Как прошло? Это увидит тренер.</div>
       <div class="we-field">
-        <label>RPE — субъективное усилие (1–10)</label>
+        <label>RPE всей тренировки (1–10)</label>
         <div class="rpe-selector" id="rpe-selector"></div>
         <div style="font-size:11px;color:var(--text-soft);margin-top:6px;">1–3 легко · 4–6 умеренно · 7–8 тяжело · 9–10 на пределе</div>
       </div>
@@ -889,6 +906,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
       </div>
     </div>
 
+    </section>
     <button class="reset-btn" id="reset-workout">Сбросить отметки текущего дня</button>
   </div>
 
@@ -953,6 +971,222 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
   </div>
 </div>
 
+<style>
+.rt-info,.rt-cell small{display:block;color:var(--text-muted);font-size:12px}
+.locked-view .rt-grid{opacity:.55;pointer-events:none}
+.lift-card>.rt-card{background:none;box-shadow:none;padding:0;border:0;margin:0}
+.rt-title{margin-top:14px;font-weight:750;font-size:14px}
+.rt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,45%),1fr));gap:7px}
+.rt-cell{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--set-bg);overflow-wrap:anywhere}
+.rt-full,.rt-legacy{background:#e2f7ee;color:#086346}
+.rt-part{background:#fff2d6;color:#894c00}
+.rt-skip{background:#ffe9e6;color:#a6261a}
+.rt-cell button{font:600 12px/1.45 system-ui;color:inherit;background:transparent;border:0;padding:9px 3px;cursor:pointer;width:100%}
+.rt-cell small{color:inherit;font-weight:500}
+.rt-cell strong{display:block;font-size:15px;margin:3px 0}
+.rt-cell footer{display:flex;border-top:1px solid #70849b44}
+.rt-dialog{margin:auto;border:0;background:var(--card);color:var(--text);border-radius:18px;padding:20px;width:min(420px,94vw);max-height:90dvh;overflow:auto}
+.rt-dialog::backdrop{background:#102039bb}
+.rt-dialog input,.rt-dialog select{display:block;width:100%;margin:5px 0 14px;padding:10px;font-size:16px;border:1px solid #ccd8e5;border-radius:9px}
+.rt-dialog h3{margin:0 0 16px}.rt-dialog form>div{display:flex;gap:6px;flex-wrap:wrap}
+.rt-dialog button{cursor:pointer;flex:1;padding:12px 6px;border:0;border-radius:9px;background:#edf3fa;color:#1c4767;font-weight:700}
+.rt-dialog button:nth-child(2){color:#ae3122}.rt-dialog button:last-child{background:#147454;color:white}
+.rt-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:13px;margin:12px 0}
+.rt-bars progress{display:block;width:100%;accent-color:#188763;height:9px;margin-top:5px}
+.rt-report summary{cursor:pointer;font-weight:700;padding:10px 0}
+.rt-report>div{padding:10px;border-radius:8px;margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+</style>
+<script id="round-tracker">
+const RoundTracker=(()=>{
+const groups=['Разминка','Основная работа','Подсобка'];
+const enabled=w=>w?.courseId==='strength-base-2027';
+function parse(it){
+ if(it.type!=='text')return [];
+ let text=(it.text||'').trim(),name=it.name||'',label='Подход',optional=false;
+ const head=text.match(/^[^.,]+,\s*(1–2|2|1) круг[а]?\.\s*/i);
+ const round=name.match(/^(\d+) круг[а]?$/);
+ const choice=text.match(/^(\d+)×(\d+)–(\d+) или (.+) — \d+×(\d+)$/);
+ if(choice)return [{name,n:+choice[1],goal:+choice[2],range:choice[2]+'–'+choice[3],alt:choice[4],altGoal:+choice[5],unit:'повт.',label}];
+ if(head||round){
+   optional=head?.[1]==='1–2';
+   const count=optional?2:Number((head||round)[1]);
+   const rows=text.slice(head?.[0].length||0).replace(/\.$/,'').split(/,\s+/).map(line=>{
+     const m=line.match(/^(.+?)\s+(?:×\s*)?(?:(\d+)×)?(\d+)(?:\s+(с|м|без веса))?$/);
+     if(!m)return null;
+     return {name:m[1][0].toUpperCase()+m[1].slice(1)+(m[4]==='без веса'?' без веса':''),n:m[2]?+m[2]:count,goal:+m[3],optional,label:m[2]?label:'Круг',unit:m[4]==='с'?'с':m[4]==='м'?'м':'повт.'};
+   });
+   return rows.every(Boolean)?rows:[];
+ }
+ const m=text.match(/^(\d+)\s*×\s*(\d+)(?:\s+(с|м))?(\s+на (?:сторону|ногу|руку))?$/);
+ if(m)return [{name,n:+m[1],goal:+m[2],unit:m[3]||'повт.',side:m[4]||'',label}];
+ if(/_intro\d+$/.test(it.id)){
+   if(text==='Три отдельных старта тяги по команде')return [{name:'Старт тяги по команде',n:3,goal:1,unit:'повт.',label:'Старт'}];
+   const prep=text.match(/^(.+?) × (\d+)$/);
+   if(prep)return [{name:prep[1],n:1,goal:+prep[2],unit:'повт.',label:'Подготовка'}];
+ }
+ return [];
+}
+function slots(it){
+ return parse(it).filter(a=>a.n>0&&a.n<=100&&a.goal>0).flatMap((a,j)=>Array.from({length:a.n},(_,i)=>({...a,j,i,key:j+':'+i,optional:!!a.optional&&i===1})));
+}
+function get(s,st){
+ const v=st?.rounds?.[s.key];
+ if(v && Number.isFinite(v.value) && v.value>=0)return v;
+ return st?.done&&!s.optional?{legacy:true,value:s.goal}:null;
+}
+const goal=(s,v)=>v?.alt?s.altGoal:s.goal;
+const title=(s,v)=>v?.alt?s.alt:s.name;
+const status=(s,v)=>!v?'none':v.legacy?'legacy':v.value===0?'skip':v.value<goal(s,v)?'part':'full';
+const labels={none:'Без отметки',legacy:'Общая отметка',skip:'Пропуск',part:'Частично',full:'Выполнено'};
+const plan=(s,v)=>(v?.alt?s.altGoal:s.range||s.goal)+' '+s.unit+(s.side||'');
+const fact=(s,v)=>v&&!v.legacy?v.value+' '+s.unit+(s.side||'')+(v.kg?' · '+v.kg+' кг':''):'—';
+const pct=x=>x.total===0?0:x.done===x.total?100:Math.min(99,Math.round(100*x.score/x.total));
+function summary(w,items={}){
+ const blank=()=>({total:0,done:0,score:0});
+ const out={...blank(),groups:groups.map(blank),itemsDetail:[],lines:[],started:false};
+ for(const b of w.blocks||[]){
+   const group=out.groups[b.id===w.id+'_bwarm'?0:b.id===w.id+'_bgroupEnd'?2:1];
+   for(const it of b.items||[]){
+     const st=items?.[it.id],parts=slots(it);
+     let total=0,done=0,score=0;
+     if(parts.length){
+       for(const s of parts){
+         const v=get(s,st),k=status(s,v);
+         if(v)out.started=true;
+         if(s.optional&&!v)continue;
+         out.lines.push({s,v,k});
+         if(s.optional)continue;
+         total++;
+         if(k==='full'||k==='legacy')done++;
+         if(v)score+=Math.min(1,v.value/goal(s,v));
+       }
+     }else{
+       if(it.type==='percent'){total=it.sets.length;done=new Set((st?.sets||[]).filter(i=>it.sets[i])).size;}
+       else if(it.type==='time'){total=Number(it.sets)||1;done=Math.min(total,(st?.timers||[]).filter(t=>t.done).length);}
+       else{total=1;done=st?.done?1:0}
+       score=done;
+     }
+     if(done)out.started=true;
+     for(const x of [group,out]){x.total+=total;x.done+=done;x.score+=score;}
+     out.itemsDetail.push({name:it.name,total,done});
+   }
+ }
+ out.pct=pct(out);return out;
+}
+function bars(r){
+ return '<div class="rt-bars">'+r.groups.map((x,i)=>x.total?'<div>'+groups[i]+' <b>'+pct(x)+'%</b><progress max="100" value="'+pct(x)+'"></progress></div>':'').join('')+'</div>';
+}
+function report(r){
+ if(!r.lines?.length)return '';
+ const counts=['part','skip','none'].map(k=>labels[k]+' · '+r.lines.filter(l=>l.k===k).length).join('　');
+ const rows=r.lines.slice().sort((a,b)=>['part','skip','none','legacy','full'].indexOf(a.k)-['part','skip','none','legacy','full'].indexOf(b.k));
+ return bars(r)+'<details class="rt-report"><summary>Подходы и круги · '+counts+'</summary>'+rows.map(({s,v,k})=>
+ '<div class="rt-'+k+'"><b>'+esc(title(s,v))+'</b> · '+s.label+' '+(s.i+1)+(s.optional?' (доп.)':'')+' · '+labels[k]+'<br>План '+esc(plan(s,v))+' · Факт '+esc(fact(s,v))+(v?.note?'<br>'+esc(String(v.note)):'')+'</div>').join('')+'</details>';
+}
+let running=null;
+function stop(){
+ if(!running)return;
+ clearInterval(running.timer);running.button.textContent='▶ Таймер';running=null;
+}
+function edit(s,v,save){
+ const dlg=document.createElement('dialog');
+ dlg.className='rt-dialog';
+ dlg.innerHTML='<form><h3>'+esc(s.name)+' · '+s.label+' '+(s.i+1)+'</h3>'+
+ (s.alt?'<label>Вариант<select name="variant"><option>'+esc(s.name)+'</option><option>'+esc(s.alt)+'</option></select></label>':'')+
+ '<label>Факт, '+s.unit+(s.side||'')+'<input name="amount" type="number" inputmode="numeric" min="0" max="9999" required></label>'+
+ (s.unit==='повт.'?'<label>Вес снарядов суммарно, кг · необязательно<input name="mass" type="number" min="0" max="1000" step="0.1" inputmode="decimal" placeholder="Без веса"></label>':'')+
+ '<label>Причина или комментарий<input name="reason" maxlength="160" placeholder="Например, не хватило времени"></label>'+
+ '<div><button type="button">Отмена</button><button type="button">Пропуск</button><button>Сохранить</button></div></form>';
+ document.body.append(dlg);
+ const f=dlg.querySelector('form'),x=f.elements;
+ x.amount.value=v?.value??s.goal;x.reason.value=v?.note||'';
+ if(x.mass)x.mass.value=v?.kg??'';
+ if(x.variant){x.variant.selectedIndex=v?.alt?1:0;x.variant.onchange=()=>{x.amount.value=x.variant.selectedIndex?s.altGoal:s.goal;};}
+ const buttons=dlg.querySelectorAll('button');
+ buttons[0].onclick=()=>dlg.close();
+ function finish(value){
+   save({value,alt:x.variant?.selectedIndex===1,note:x.reason.value.trim(),kg:value&&x.mass?.valueAsNumber||null,at:Date.now()});
+   dlg.close();
+ }
+ buttons[1].onclick=()=>finish(0);
+ f.onsubmit=e=>{e.preventDefault();finish(x.amount.valueAsNumber)};
+ dlg.onclose=()=>dlg.remove();dlg.showModal();
+}
+function render(it){
+ const parts=slots(it);if(!parts.length)return null;
+ const el=document.createElement('div');el.className='exercise rt-card';el.dataset.itemId=it.id;
+ const day=currentId,pin=currentUser.pin;
+ const valid=()=>el.isConnected&&currentUser?.pin===pin&&currentId===day&&!isWorkoutLocked();
+ const header=it.text.match(/^[^.,]+,\s*(?:1–2|2|1) круг[а]?\./i);
+ el.innerHTML='<b>'+esc(it.name)+'</b><div class="rt-info">'+esc(header?header[0]:parts[0].name===it.name?it.text:'')+'</div>';
+ if(it.note)el.append(document.createTextNode(it.note));
+ if(parts.some(p=>p.optional))el.innerHTML+='<div class="rt-info">Второй круг по желанию. На процент выполнения не влияет.</div>';
+ const media=document.createElement('div');window.addMovementButtons?.(media,it);
+ const buttons=Array.from(media.querySelectorAll('button'));
+ const cells=[];
+ el.restoreRounds=st=>{
+   el.roundState=st?.rounds?{rounds:{...st.rounds}}:st?.done?{done:true}:{};
+   cells.forEach(fn=>fn());
+ };
+ for(const s of parts){
+   if(s.i===0){
+     const line=document.createElement('div');line.className='rt-title';
+     if(s.name!==it.name){line.textContent=s.name+' · '+plan(s,null);el.append(line);}
+     const links=document.createElement('div');links.className='mv-links';
+     if(buttons[s.j])links.append(buttons[s.j]);
+     if(parts[parts.length-1].j===s.j)links.append(...buttons.slice(s.j+1));
+     el.append(links);
+     const grid=document.createElement('div');grid.className='rt-grid';el.append(grid);
+   }
+   const cell=document.createElement('div');
+   el.lastElementChild.append(cell);
+   cell.innerHTML='<button class="rt-hit" type="button"></button><footer>'+(s.unit==='с'?'<button type="button" class="rt-time">▶ Таймер</button>':'')+'<button type="button" class="rt-edit">✎ Факт</button></footer>';
+   const hit=cell.firstChild,timer=cell.querySelector('.rt-time');
+   const current=()=>get(s,el.roundState);
+   function draw(){
+     const v=current(),k=status(s,v);
+     cell.className='rt-cell rt-'+k;
+     hit.innerHTML='<small>'+s.label+' '+(s.i+1)+(s.optional?' · доп.':'')+'</small><strong>'+esc(v&&v.value&&!v.legacy?fact(s,v):plan(s,v))+'</strong>'+labels[k]+(v?.alt?' · '+esc(s.alt):'')+(v?.note?'<small>'+esc(v.note)+'</small>':'');
+   }
+   cells.push(draw);
+   function save(value){
+     if(!valid())return;
+     if(running?.button===timer)stop();
+     if(el.roundState.done){
+       el.roundState={rounds:Object.fromEntries(parts.filter(p=>!p.optional).map(p=>[p.key,{legacy:true,value:p.goal}]))};
+     }
+     const records=el.roundState.rounds||={};
+     if(value)records[s.key]=value;else delete records[s.key];
+     draw();saveCheckState();updateProgress();renderDaySelector();renderOverview();
+   }
+   hit.onclick=()=>save(current()?null:{value:s.goal,at:Date.now()});
+   cell.querySelector('.rt-edit').onclick=()=>{if(valid()){if(timer&&timer===running?.button)stop();edit(s,current(),save)}};
+   if(timer)timer.onclick=()=>{
+     if(!valid())return;
+     if(running){
+       if(running.button!==timer){showToast('Сначала останови текущий таймер');return;}
+       const elapsed=Math.floor((Date.now()-running.start)/1000);
+       stop();if(elapsed>0)edit(s,{...current(),value:Math.min(elapsed,s.goal)},save);
+       return;
+     }
+     const start=Date.now();
+     const tick=()=>{
+       if(!valid()){stop();return;}
+       const left=s.goal-Math.floor((Date.now()-start)/1000);
+       if(left<=0){
+         stop();
+         if(s.side)edit(s,{...current(),value:s.goal},save);
+         else save({value:s.goal,at:Date.now()});
+       }else timer.textContent='■ '+left+' с';
+     };
+     running={button:timer,start,timer:setInterval(tick,250)};tick();
+   };
+ }
+ el.restoreRounds(readWorkoutProgress(day).items?.[it.id]);return el;
+}
+return {enabled,slots,summary,render,bars,report,stop};
+})();
+</script>
 <script id="seed-data">
 window.SEED=(function(){
 var WARMUP_STD=['Байк 600 м / гребля 200 м','2 круга: Пресс ×20 · Экстензии ×20 · Ягодичный мостик ×30 · Наклоны с резиной ×15 · Спайдермен 2×5','Со штангой ×7: Good Morning · Приседания · Румынская тяга'];
@@ -977,8 +1211,27 @@ var BASE_CYCLE = [
 function strengthLift(name,lift,scheme){
   return {name:name,lift:lift,sets:Array.from({length:scheme[0]},function(){return S(scheme[2],scheme[1]);})};
 }
+var DAY_STORIES = [
+  ['Закладываем фундамент','фундамент','Сила начинается с того веса, который ты способен контролировать.','Чем прочнее фундамент, тем выше можно подняться.'],
+  ['Первый отрыв','пружина','Соберись до того, как штанга оторвётся от пола.','Пружина набирает силу в тишине.'],
+  ['В поисках глубины','якорь','Найди опору стопами и сохрани её до конца подхода.','Даже в штиль якорь держит корабль на месте.'],
+  ['Точный старт','компас','Перед каждым повтором заново найди своё стартовое положение.','Компас полезнее всего в начале пути.'],
+  ['Пять ровных повторов','ритм','Пусть пятый присед будет так же точен, как первый.','Ритм узнают по тому, как он держится к концу песни.'],
+  ['Пауза под нагрузкой','маятник','Останови гриф на груди и сохрани напряжение.','Даже маятник замирает перед сменой направления.'],
+  ['Четыре по четыре','мозаика','Каждый подход добавляет к твоей силе четыре точных движения.','Мозаика складывается по одному камню.'],
+  ['Ближе к грифу','рельсы','Веди штангу близко к ногам от пола до самого верха.','Параллельные рельсы держат курс целого состава.'],
+  ['Лёгкая неделя','берег','Оставь силы в запасе. Сегодня это часть плана.','Иногда путь продолжается после привала на берегу.'],
+  ['Спокойный подъём','дыхание','На лёгком весе легче заметить, где теряешь позицию.','У каждого длинного пути своё дыхание.'],
+  ['Тяжёлые тройки','сталь','Настройся на три точных повтора ещё до снятия штанги.','Сталь помнит каждый удар молота.'],
+  ['Три старта с пола','след','Дай блинам остановиться перед каждым новым стартом.','На знакомой тропе легче попасть в собственный след.'],
+  ['Двойки в приседе','замок','После первого повтора снова соберись под грифом.','Даже крепкий замок держится на точной подгонке деталей.'],
+  ['Уверенная фиксация','вершина','Доведи оба повтора до уверенной фиксации.','Вершина пройдена, когда сделан и первый шаг вниз.'],
+  ['Контроль приседа и жима','зеркало','Запиши вес и усилие честно. По ним построим следующий цикл.','Хороший дневник работает как зеркало.'],
+  ['Итоговая тройка в тяге','горизонт','Вспомни первую тягу этого цикла. Что сегодня получается увереннее?','С каждой новой высоты горизонт становится шире.']
+];
 var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
   return [0,1].map(function(day){
+    var story=DAY_STORIES[index*2+day];
     var date = new Date(Date.UTC(2027,0,7 + index * 7 + day * 3));
     var last = index === 7;
     var lighter = index === 4 || last;
@@ -989,13 +1242,18 @@ var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
       week:index+1, day:'День ' + (day+1),
       date:date.toISOString().slice(0,10).split('-').reverse().join('.'),
       weekday:day ? 'Воскресенье' : 'Четверг',
-      title:day ? 'Тяга + Жим с паузой + Лёгкий присед' : 'Присед + Жим',
+      title:story[0],
+      focus:day ? 'Тяга + жим с паузой + лёгкий присед' : 'Присед + жим',
+      rest:last ? 'Перед контрольной тройкой 4–5 мин, между лёгкими подходами 2 мин.' :
+        (index===4 ? 'Между рабочими подходами 1,5–2 мин.' :
+         index>=5 ? 'Между тяжёлыми подходами 3–5 мин, между лёгкими 2 мин.' :
+         index>=2 ? 'Между рабочими подходами 3–4 мин.' : 'Между рабочими подходами 2–3 мин.'),
       subtitle:'Неделя ' + (index+1) + ' — ' + week.phase,
       duration:lighter ? '60–75 мин' : '75–100 мин',
       meta:'Основные подходы · RPE ' + week.rpe, type:day ? 'dead' : 'squat',
       note:'Проценты — ориентир от актуального 1ПМ. Подбери вес под целевое усилие, указав фактические вес, повторы и RPE в карточке подхода.' +
         (last ? ' Контрольная тройка на RPE 8. Для лёгких подходов держи RPE не выше 6.' : ''),
-      quote:'', code:'', aphorism:'',
+      quote:'«'+story[2]+'»', code:story[1], aphorism:'«'+story[3]+'»',
       warmup:['5–8 минут лёгкой общей разминки','Перед каждым основным движением сделай несколько разминочных подходов с постепенным увеличением веса'],
       lifts:day ? [
         strengthLift('Тяга становая','dead',week.primary),
@@ -1010,9 +1268,7 @@ var strengthWorkouts = BASE_CYCLE.flatMap(function(week,index){
   });
 });
 return{
-users:[
-{pin:'1',name:'Александр Филимонов',squat:137,bench:94,dead:155,masterCode:''},{pin:'2',name:'Алексей Кудрявцев',squat:50,bench:40,dead:85,masterCode:''},{pin:'3',name:'Андрей Корзов',squat:200,bench:110,dead:210,masterCode:''},{pin:'4',name:'Артем Леденцов',squat:147,bench:85,dead:155,masterCode:''},{pin:'5',name:'Дарья Мельникова',squat:100,bench:70,dead:125,masterCode:''},{pin:'6',name:'Дмитрий Русаков',squat:110,bench:90,dead:150,masterCode:''},{pin:'7',name:'Дмитрий Су',squat:180,bench:130,dead:200,masterCode:''},{pin:'8',name:'Евгения Титова',squat:108,bench:67.5,dead:130,masterCode:''},{pin:'9',name:'Елена Штанг',squat:90,bench:63,dead:115,masterCode:''},{pin:'10',name:'Ирина Воложенина',squat:85,bench:60,dead:95,masterCode:''},{pin:'11',name:'Ирина Ольховская',squat:133,bench:75,dead:155,masterCode:''},{pin:'12',name:'Наиль Салахов',squat:130,bench:100,dead:180,masterCode:''},{pin:'13',name:'Наталья Сударева',squat:90,bench:55,dead:102,masterCode:''},{pin:'14',name:'Роман Шаров',squat:170,bench:140,dead:200,masterCode:''},{pin:'15',name:'Степан Ким',squat:130,bench:85,dead:140,masterCode:''},{pin:'16',name:'Татьяна Покосева',squat:80,bench:50,dead:90,masterCode:''},{pin:'17',name:'Юлия Артеменко',squat:55,bench:40,dead:106,masterCode:''}
-],
+users:[],
 workouts:[
 {id:'w1d1',week:1,day:'День 1',date:'22.10.2026',weekday:'Четверг',title:'Присед + Жим',subtitle:'Неделя 1 — Вводная',duration:'до 120 мин',meta:'Тяжёлая база',type:'squat',note:NS,quote:'«Штанга не становится легче. Ты становишься сильнее».',warmup:WARMUP_STD,code:'луна',aphorism:'«Даже луна не сразу становится полной».',lifts:[{name:'1. Приседания со штангой',lift:'squat',sets:[S(40,5),S(50,5),S(60,5),S(67.5,5),S(72.5,5),S(72.5,5),S(72.5,5),S(72.5,5)]},{name:'2. Жим лёжа с паузой 2 сек',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(70,5),S(70,5),S(70,5),S(70,5)]}],accessories:[{title:'3. Суперсет A · 3 круга',items:['Выпады с гантелями в ходьбе: 3×10 на ногу','Жим гантелей лёжа на полу: 3×10–12']},{title:'4. Суперсет B · 3 круга',items:['Подтягивания или тяга штанги: 3×10–12','Французский жим: 3×12']},{title:'5. Кор',items:['Планка с весом 15–20 кг: 2×45 сек','Подъём ног в висе: 3×12']}]},
 {id:'w1d2',week:1,day:'День 2',date:'25.10.2026',weekday:'Воскресенье',title:'Тяга + Жим средним хватом',subtitle:'Неделя 1 — Вводная',duration:'100–110 мин',meta:'Тяжёлая тяга',type:'dead',note:NS,quote:'«Тяга — это не просто подъём».',warmup:WARMUP_STD,code:'мягкий',aphorism:'«Мягко стелет — да жёстко спать».',lifts:[{name:'1. Тяга становая классическая / сумо',lift:'dead',sets:[S(40,5),S(50,5),S(60,5),S(67.5,4),S(72.5,4),S(72.5,4),S(72.5,4),S(72.5,4)]},{name:'2. Жим лёжа средним хватом с паузой 2 сек',lift:'bench',sets:[S(40,5),S(50,5),S(60,5),S(65,6),S(72.5,4),S(72.5,4),S(72.5,4),S(72.5,4)]}],accessories:[{title:'3. Суперсет A · 3 круга',items:['Тяга гантели к поясу: 3×10 на сторону','Жим гантелей стоя: 3×10–12']},{title:'4. Суперсет B · 3 круга',items:['Махи гирей одной рукой: 3×10','Молотковые сгибания: 3×12']},{title:'5. Кор',items:['Боковая планка: 2×40 сек','Русские скручивания: 3×15']}]},
@@ -1388,7 +1644,7 @@ function renderItemPreview(){
   var box = document.getElementById('im-preview'); if(!box) return;
   var nameEl = document.getElementById('im-name');
   var name = nameEl ? nameEl.value.trim() : '';
-  var src = getExerciseImgSrcByName(name);
+  var src = window.movementPreview?.({name}) || getExerciseImgSrcByName(name);
   if(!src){
     box.innerHTML = '<span class="ip-empty">Картинка появится, если упражнение из справочника Делавье</span>';
     return;
@@ -1959,7 +2215,7 @@ function loadCommentForDay(dayId){
     if(!s || s === 'null') return { rpe: null, text: '' };
     var o = JSON.parse(s);
     if(!o || typeof o !== 'object') return { rpe: null, text: '' };
-    return { rpe: (typeof o.rpe === 'number' ? o.rpe : null), text: (typeof o.text === 'string' ? o.text : ''), savedAt: o.savedAt || 0 };
+    return { feeling:o.feeling || '', minutes:o.minutes || null, rpe: (typeof o.rpe === 'number' ? o.rpe : null), text: (typeof o.text === 'string' ? o.text : ''), savedAt: o.savedAt || 0 };
   }catch(e){ return { rpe: null, text: '' }; }
 }
 function renderCommentCard(){
@@ -1968,6 +2224,9 @@ function renderCommentCard(){
   if(isAdmin || !currentUser || !currentId || isWorkoutLocked()){ card.style.display = 'none'; return; }
   card.style.display = 'block';
   var c = loadCommentForDay(currentId);
+  document.getElementById('day-feedback').hidden=getWorkoutForUser(currentUser,currentId)?.courseId!=='strength-base-2027';
+  document.getElementById('day-minutes').value=c.minutes||'';
+  document.getElementById('day-feeling').value=c.feeling||'';
   var sel = document.getElementById('rpe-selector');
   if(sel){
     sel.innerHTML = '';
@@ -2004,6 +2263,12 @@ function renderCommentCard(){
 function saveWorkoutComment(){
   if(!currentUser || !currentId) return;
   var c = loadCommentForDay(currentId);
+  if(!document.getElementById('day-feedback').hidden){
+    var minutes=document.getElementById('day-minutes');
+    if(!minutes.checkValidity()){minutes.reportValidity();return;}
+    c.minutes=minutes.valueAsNumber||null;
+    c.feeling=document.getElementById('day-feeling').value;
+  }
   var ta = document.getElementById('workout-comment');
   c.text = ta ? ta.value.trim() : '';
   c.savedAt = Date.now();
@@ -2014,6 +2279,7 @@ function saveWorkoutComment(){
     p.savedAt = Date.now();
     localStorage.setItem(pKey, JSON.stringify(p));
   }catch(e){}
+  renderCurrentLoad();
   showToast('Отзыв сохранён');
 }
 
@@ -2244,23 +2510,24 @@ function adaptGymAccessories(plan, seed){
   return changed;
 }
 const GROUP_2027 = {
-  'base27-w1d1': {"warm":["0–5 · Разогрев, 2 круга. Шаг с высоким коленом 30 с, присед к коробке × 8, шаг в упор руками × 4.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 8, переходы 90/90 × 6, поворот грудной клетки в выпаде × 4.","11–17 · Активация, 2 круга. Ягодичный мост × 10, лопаточные отжимания × 8, присед с медболом у груди × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с остановкой внизу × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Горизонтальная тяга на кольцах — 3×10","Планка — 3×30 с","2 круга — Болгарский присед × 6, жим гантелей лёжа × 8.","2 круга — Dead bug × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Проверь глубину приседа и устойчивость стоп. В жиме выбери повторяемую точку касания."},
-  'base27-w1d2': {"warm":["0–5 · Разогрев, 2 круга. Приставные шаги 30 с, наклон с прямой спиной × 8, шаг назад × 6.","5–11 · Подвижность, 1–2 круга. Раскачка таза назад на четвереньках × 8, раскрытие грудного отдела лёжа × 6.","11–17 · Активация, 2 круга. Мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Румынская тяга × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног лёжа, пятки в кольцах — 2×10","Боковая планка — 2×20 с на сторону","2 круга — Тяга гантели с опорой × 8.","2 круга — Боковая планка 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Перед каждым повтором заново выстави стартовую позицию в тяге."},
-  'base27-w2d1': {"warm":["0–5 · Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, круги руками × 10.","5–11 · Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, повороты корпуса сидя × 6.","11–17 · Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, шаг на низкую коробку × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с опусканием за 3 с × 4",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 3×10 на руку","Выпады назад с гантелями — 2×8 на ногу","2 круга — Разведение гантелей в наклоне × 10.","2 круга — Планка с касанием плеч × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сохраняй одинаковый темп опускания во всех четырёх подходах приседа."},
-  'base27-w2d2': {"warm":["0–5 · Разогрев, 2 круга. Шаги в стороны 40 с, наклон на одной ноге с опорой × 5, сведение лопаток × 10.","5–11 · Подвижность, 1–2 круга. Повороты на четвереньках × 6, отведение таза назад с ногой в сторону × 8.","11–17 · Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, мост с маршем × 6, жим медбола от груди без броска × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с паузой ниже колена × 4",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×12","Перенос гири в одной руке — 3×20 м на сторону","2 круга — Обратные выпады × 6.","2 круга — Dead bug × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"В жиме отсчитай две секунды на груди по команде партнёра."},
-  'base27-w3d1': {"warm":["0–5 · Разогрев, 2 круга. Шаги на месте 30 с, выпады назад × 5, подъёмы на носки × 10.","5–11 · Подвижность, 1–2 круга. Переходы 90/90 × 8, растяжка голеностопа в выпаде × 8, скольжение руками по стене × 6.","11–17 · Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, мост на одной ноге × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед до привычной глубины × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга на кольцах с паузой вверху — 3×10","Болгарский присед с гантелями — 2×8 на ногу","2 круга — Тяга лёгких гантелей в наклоне × 8.","2 круга — Боковая планка 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сравни первый и последний подход приседа по глубине и усилию."},
-  'base27-w3d2': {"warm":["0–5 · Разогрев, 2 круга. Марш с медболом у груди 40 с, наклоны × 8, присед с вытягиванием рук × 6.","5–11 · Подвижность, 1–2 круга. Круги тазом × 6, переход из полувыпада к выпрямлению передней ноги × 6, повороты лёжа × 5.","11–17 · Активация, 2 круга. Тяга гири с пола × 6, отжимания от коробки × 6, мост с пятками на полу × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с полной остановкой × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Подтягивания — 3×4–6 или тяга на кольцах — 3×10","Сгибание ног на кольцах — 2×10","2 круга — Удержание гантелей стоя 20 с.","2 круга — Планка 25 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Следи за траекторией грифа в тяге. Запиши, где движение замедляется."},
-  'base27-w4d1': {"warm":["0–5 · Разогрев, 2 круга. Приставные шаги 30 с, передача медбола партнёру из рук в руки × 8, присед × 6.","5–11 · Подвижность, 1–2 круга. Голеностоп у стойки × 8, выпад с ротацией × 5, круги плечами × 8.","11–17 · Активация, 2 круга. Присед с медболом и выносом вперёд × 6, лопаточные отжимания × 8, мост × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед по команде партнёра × 5",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 3×8 на руку","Боковая планка — 2×30 с на сторону","2 круга — Выпады назад × 6.","2 круга — Dead bug × 5.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сохраняй одинаковую глубину при росте веса. Запиши RPE последнего подхода жима."},
-  'base27-w4d2': {"warm":["0–5 · Разогрев, 2 круга. Марш 40 с, шаг в упор × 4, наклон с руками на рёбрах × 8.","5–11 · Подвижность, 1–2 круга. Вытяжение широчайших с опорой на лавку × 6, повороты на четвереньках × 5, боковой выпад × 5.","11–17 · Активация, 2 круга. Тяга гантели к поясу × 6, мост с остановкой × 8, отжимания от лавки × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с фиксацией у колена × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×10","Удержание двух гирь стоя — 2×25 с","2 круга — Тяга на кольцах × 8.","2 круга — Боковая планка 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"После каждого повтора полностью останови штангу на полу."},
+  'base27-w1d1': {"warm":["0–5 · Разогрев, 2 круга. Шаг с высоким коленом 30 с, присед к коробке × 8, гусеница × 4.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 8, переходы 90/90 × 6, спайдермен × 4.","11–17 · Активация, 2 круга. Ягодичный мост × 10, лопаточные отжимания × 8, присед с медболом у груди × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с остановкой внизу × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Горизонтальная тяга на кольцах — 3×10","Планка — 3×30 с","2 круга — Болгарский присед × 6, жим гантелей лёжа × 8.","2 круга — Dead bug × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Проверь глубину приседа и устойчивость стоп. В жиме выбери повторяемую точку касания."},
+  'base27-w1d2': {"warm":["0–5 · Разогрев, 2 круга. Приставные шаги 30 с, гуд монинг × 8, шаг назад × 6.","5–11 · Подвижность, 1–2 круга. Поза ребёнка × 8, раскрытие грудного отдела лёжа × 6.","11–17 · Активация, 2 круга. Ягодичный мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Румынская тяга × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног лёжа, пятки в кольцах — 2×10","Боковая планка на локте — 2×20 с на сторону","2 круга — Тяга гантели с опорой × 8.","2 круга — Боковая планка на локте 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Перед каждым повтором заново выстави стартовую позицию в тяге."},
+  'base27-w2d1': {"warm":["0–5 · Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, вращение плечом × 10.","5–11 · Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, русские скручивания × 6.","11–17 · Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, зашагивания на низкую коробку × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с опусканием за 3 с × 4",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 3×10 на руку","Выпады назад с гантелями — 2×8 на ногу","2 круга — Разведение гантелей в наклоне × 10.","2 круга — Планка с касанием плеч × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сохраняй одинаковый темп опускания во всех четырёх подходах приседа."},
+  'base27-w2d2': {"warm":["0–5 · Разогрев, 2 круга. Шаги в стороны 40 с, наклон на одной ноге с опорой × 5, сведение лопаток × 10.","5–11 · Подвижность, 1–2 круга. Повороты на четвереньках × 6, отведение таза назад с ногой в сторону × 8.","11–17 · Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, ягодичный мост с подъёмом ноги × 6, жим медбола от груди без броска × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с паузой ниже колена × 4",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×12","Перенос гири в одной руке — 3×20 м на сторону","2 круга — Обратные выпады × 6.","2 круга — Dead bug × 6.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"В жиме отсчитай две секунды на груди по команде партнёра."},
+  'base27-w3d1': {"warm":["0–5 · Разогрев, 2 круга. Шаги на месте 30 с, выпады назад × 5, подъёмы на носки × 10.","5–11 · Подвижность, 1–2 круга. Переходы 90/90 × 8, растяжка голеностопа в выпаде × 8, скольжение руками по стене × 6.","11–17 · Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, ягодичный мост на одной ноге × 5.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед до привычной глубины × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга на кольцах с паузой вверху — 3×10","Болгарский присед с гантелями — 2×8 на ногу","2 круга — Тяга лёгких гантелей в наклоне × 8.","2 круга — Боковая планка на локте 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сравни первый и последний подход приседа по глубине и усилию."},
+  'base27-w3d2': {"warm":["0–5 · Разогрев, 2 круга. Марш с медболом у груди 40 с, гуд монинг × 8, присед с вытягиванием рук × 6.","5–11 · Подвижность, 1–2 круга. Круги тазом × 6, переход из полувыпада к выпрямлению передней ноги × 6, повороты лёжа × 5.","11–17 · Активация, 2 круга. Тяга гири с пола × 6, отжимания от коробки × 6, мост с пятками на полу × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с полной остановкой × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Подтягивания — 3×4–6 или тяга на кольцах — 3×10","Сгибание ног на кольцах — 2×10","2 круга — Удержание гантелей стоя 20 с.","2 круга — Планка 25 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Следи за траекторией грифа в тяге. Запиши, где движение замедляется."},
+  'base27-w4d1': {"warm":["0–5 · Разогрев, 2 круга. Приставные шаги 30 с, передача медбола партнёру из рук в руки × 8, присед × 6.","5–11 · Подвижность, 1–2 круга. Голеностоп у стойки × 8, спайдермен × 5, круги плечами × 8.","11–17 · Активация, 2 круга. Присед с медболом и выносом вперёд × 6, лопаточные отжимания × 8, мост × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед по команде партнёра × 5",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 3×8 на руку","Боковая планка на локте — 2×30 с на сторону","2 круга — Выпады назад × 6.","2 круга — Dead bug × 5.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сохраняй одинаковую глубину при росте веса. Запиши RPE последнего подхода жима."},
+  'base27-w4d2': {"warm":["0–5 · Разогрев, 2 круга. Марш 40 с, гусеница × 4, гуд монинг с руками на рёбрах × 8.","5–11 · Подвижность, 1–2 круга. Вытяжение широчайших с опорой на лавку × 6, повороты на четвереньках × 5, боковой выпад × 5.","11–17 · Активация, 2 круга. Тяга гантели к поясу × 6, ягодичный мост с паузой × 8, отжимания от лавки × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с фиксацией у колена × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×10","Удержание двух гирь стоя — 2×25 с","2 круга — Тяга на кольцах × 8.","2 круга — Боковая планка на локте 20 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"После каждого повтора полностью останови штангу на полу."},
   'base27-w5d1': {"warm":["0–5 · Разогрев, 2 круга. Ходьба 45 с, круги плечами × 8, неглубокий присед × 6.","5–11 · Подвижность, 1–2 круга. Перекаты с пятки на носок × 10, 90/90 × 5, раскрытие грудной клетки × 5.","11–17 · Активация, 1 круг. Мост × 8, лёгкий присед к лавке × 6, сведение лопаток × 8.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["25 мин","Медленный присед × 4",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["25 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]]],"finish":"70–100 мин · Техническая работа 10 мин и лёгкая подсобка","extra":["Первые 10 минут — по очереди показать партнёру исходное положение и движение без веса, получить одну поправку и повторить.","Лёгкая тяга на кольцах — 2×8","1 круг — Отжимания от высокой опоры × 6.","1 круг — Dead bug × 4.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Снизь вес и объём. Сохрани привычную соревновательную технику."},
-  'base27-w5d2': {"warm":["0–5 · Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, наклон без веса × 6.","5–11 · Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, отведение таза назад × 8.","11–17 · Активация, 1 круг. Мост × 6, рука и нога на четвереньках × 5, лопаточные отжимания с колен × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["15 мин","Румынская тяга × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"70–100 мин · Техническая работа 10 мин и лёгкая подсобка","extra":["Первые 10 минут — по очереди показать партнёру исходное положение и движение без веса, получить одну поправку и повторить.","1 круг — Разбор старта тяги в паре × 3 без веса.","1 круг — Боковая планка 15 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Закончи после лёгкого приседа. Пропущенный объём не компенсируй."},
-  'base27-w6d1': {"warm":["0–5 · Разогрев, 2 круга. Быстрый шаг 30 с, подъём на носки × 8, присед с быстрым подъёмом × 5.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 8, смена положения 90/90 × 6, ротация в выпаде × 5.","11–17 · Активация, 2 круга. Вынос медбола от груди без броска × 6, шаг на коробку × 5, мост с паузой × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с быстрым вставанием × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Горизонтальная тяга на кольцах — 3×8","Разгибание туловища на GHD до прямой линии без отягощения — 2×8","2 круга — Жим гантелей на полу × 8.","2 круга — Планка 25 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"В приседе отработай снятие штанги и короткий выход из стоек."},
-  'base27-w6d2': {"warm":["0–5 · Разогрев, 2 круга. Марш 30 с, наклон с отведением таза × 8, выпады назад × 5.","5–11 · Подвижность, 1–2 круга. Круги бедром с опорой × 6, перекаты в боковом выпаде × 5, разгибание грудного отдела у лавки × 6.","11–17 · Активация, 2 круга. Тяга лёгкой гири × 6, мост с маршем × 5, тяга гантели × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с повторной установкой стоп × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×10","Удержание гири в одной руке стоя — 2×25 с на сторону","2 круга — Тяга на кольцах × 8.","2 круга — Dead bug × 5.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Перед отрывом выбери слабину грифа. Не ускоряй старт рывком."},
-  'base27-w7d1': {"warm":["0–5 · Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, круги руками × 8.","5–11 · Подвижность, 1–2 круга. Мобилизация голеностопа × 6, поворот в полувыпаде × 5, разведение коленей в приседе × 4.","11–17 · Активация, 1 круг. Присед с лёгкой гирей × 5, отжимания от лавки × 6, мост × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Снятие, выход и один присед × 3",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 2×8 на руку","Планка — 2×25 с","1 круг — Сведение лопаток в наклоне × 8.","1 круг — Dead bug × 4.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Выполни двойки с командами партнёра. Отметь усилие каждой двойки."},
-  'base27-w7d2': {"warm":["0–5 · Разогрев, 2 круга. Приставной шаг 30 с, наклон × 6, шаг назад × 5.","5–11 · Подвижность, 1–2 круга. Переход в наклон из выпада × 5, поворот грудной клетки × 5, круги тазом × 6.","11–17 · Активация, 1 круг. Тяга гири с остановкой × 5, мост с паузой × 6, тяга гантели × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Три отдельных старта тяги по команде",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Лёгкое сгибание ног на кольцах — 2×8","1 круг — Репетиция паузы в жиме без веса × 4.","1 круг — Боковая планка 15 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сравни обе попытки внутри каждой двойки по стартовой позиции."},
-  'base27-w8d1': {"warm":["0–5 · Разогрев, 2 круга. Марш 40 с, присед к лавке × 5, круги плечами × 8.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 6, раскрытие таза в выпаде × 4, повороты на четвереньках × 4.","11–17 · Активация, 1 круг. Мост × 6, лопаточные отжимания × 6, присед без веса по команде × 4.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["33 мин","Снятие, выход, присед и возврат по командам × 2",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["32 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]]],"finish":"85–105 мин · Итоги","extra":["Разбор тройки в паре. Запись результата. Сверить оценки усилия с тренером, разобрать технику и убрать оборудование."],"cue":"Контроль приседа и жима. Запиши вес, повторы и RPE отдельно по каждому движению."},
-  'base27-w8d2': {"warm":["0–5 · Разогрев, 2 круга. Шаг с движением рук 40 с, наклон × 6, присед × 5.","5–11 · Подвижность, 1–2 круга. Отведение таза на четвереньках × 6, повороты лёжа × 4, перекаты стоп × 8.","11–17 · Активация, 1 круг. Мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["35 мин","Одиночная тяга по команде × 3",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"90–105 мин · Итоги","extra":["Сравнение троек за цикл. Запись результата. Сверить оценки усилия с тренером, разобрать технику и убрать оборудование."],"cue":"Контроль тяги. Жим и присед оставь лёгкими, RPE до 6. Подведи итог по трём движениям."}
+  'base27-w5d2': {"warm":["0–5 · Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, гуд монинг × 6.","5–11 · Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, поза ребёнка × 8.","11–17 · Активация, 1 круг. Мост × 6, рука и нога на четвереньках × 5, лопаточные отжимания с колен × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["15 мин","Румынская тяга × 5",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"70–100 мин · Техническая работа 10 мин и лёгкая подсобка","extra":["Первые 10 минут — по очереди показать партнёру исходное положение и движение без веса, получить одну поправку и повторить.","1 круг — Разбор старта тяги в паре × 3 без веса.","1 круг — Боковая планка на локте 15 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Закончи после лёгкого приседа. Пропущенный объём не компенсируй."},
+  'base27-w6d1': {"warm":["0–5 · Разогрев, 2 круга. Быстрый шаг 30 с, подъём на носки × 8, присед с быстрым подъёмом × 5.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 8, смена положения 90/90 × 6, спайдермен × 5.","11–17 · Активация, 2 круга. Вынос медбола от груди без броска × 6, зашагивания на низкую коробку × 5, ягодичный мост с паузой × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Присед с быстрым вставанием × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Горизонтальная тяга на кольцах — 3×8","Разгибание туловища на GHD до прямой линии без отягощения — 2×8","2 круга — Жим гантелей на полу × 8.","2 круга — Планка 25 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"В приседе отработай снятие штанги и короткий выход из стоек."},
+  'base27-w6d2': {"warm":["0–5 · Разогрев, 2 круга. Марш 30 с, гуд монинг × 8, выпады назад × 5.","5–11 · Подвижность, 1–2 круга. Круговые вращения бедра с опорой × 6, казацкие приседания × 5, разгибание грудного отдела у лавки × 6.","11–17 · Активация, 2 круга. Тяга лёгкой гири × 6, ягодичный мост с подъёмом ноги × 5, тяга гантели × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Тяга с повторной установкой стоп × 4",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":67.5,"reps":2}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Сгибание ног на кольцах — 2×10","Удержание гири в одной руке стоя — 2×25 с на сторону","2 круга — Тяга на кольцах × 8.","2 круга — Dead bug × 5.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Перед отрывом выбери слабину грифа. Не ускоряй старт рывком."},
+  'base27-w7d1': {"warm":["0–5 · Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, вращение плечом × 8.","5–11 · Подвижность, 1–2 круга. Мобилизация голеностопа × 6, поворот в полувыпаде × 5, разведение коленей в приседе × 4.","11–17 · Активация, 1 круг. Присед с лёгкой гирей × 5, отжимания от лавки × 6, мост × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["28 мин","Снятие, выход и возврат в стойки по командам × 3",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["27 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]]],"finish":"75–100 мин · Подсобка и кор","extra":["Тяга гантели с опорой на лавку — 2×8 на руку","Планка — 2×25 с","1 круг — Сведение лопаток в наклоне × 8.","1 круг — Dead bug × 4.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Выполни двойки с командами партнёра. Отметь усилие каждой двойки."},
+  'base27-w7d2': {"warm":["0–5 · Разогрев, 2 круга. Приставной шаг 30 с, гуд монинг × 6, шаг назад × 5.","5–11 · Подвижность, 1–2 круга. Переход в наклон из выпада × 5, поворот грудной клетки × 5, круги тазом × 6.","11–17 · Активация, 1 круг. Тяга гири с остановкой × 5, ягодичный мост с паузой × 6, тяга гантели × 6.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["25 мин","Три отдельных старта тяги по команде",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":50,"reps":3},{"pct":60,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"80–100 мин · Подсобка и кор","extra":["Лёгкое сгибание ног на кольцах — 2×8","1 круг — Репетиция паузы в жиме без веса × 4.","1 круг — Боковая планка на локте 15 с.","100–105 · Записать вес, повторы и RPE, убрать оборудование."],"cue":"Сравни обе попытки внутри каждой двойки по стартовой позиции."},
+  'base27-w8d1': {"warm":["0–5 · Разогрев, 2 круга. Марш 40 с, присед к лавке × 5, круги плечами × 8.","5–11 · Подвижность, 1–2 круга. Колено к стойке × 6, раскрытие таза в выпаде × 4, повороты на четвереньках × 4.","11–17 · Активация, 1 круг. Мост × 6, лопаточные отжимания × 6, присед без веса по команде × 4.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет высоту крюков и положение стоп."],"prep":[["33 мин","Снятие, выход и возврат в стойки по командам × 2",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["32 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]]],"finish":"85–105 мин · Итоги","extra":["Разбор тройки в паре. Запись результата. Сверить оценки усилия с тренером, разобрать технику и убрать оборудование."],"cue":"Контроль приседа и жима. Запиши вес, повторы и RPE отдельно по каждому движению."},
+  'base27-w8d2': {"warm":["0–5 · Разогрев, 2 круга. Шаг с движением рук 40 с, гуд монинг × 6, присед × 5.","5–11 · Подвижность, 1–2 круга. поза ребёнка × 6, повороты лёжа × 4, перекаты стоп × 8.","11–17 · Активация, 1 круг. Ягодичный мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.","17–20 · Подбор веса, проверка стоек и страховки. Партнёр проверяет положение грифа над стопой."],"prep":[["35 мин","Одиночная тяга по команде × 3",[{"pct":40,"reps":5},{"pct":55,"reps":3},{"pct":70,"reps":2},{"pct":77.5,"reps":1}]],["20 мин","Жим лёгкого грифа × 6",[{"pct":40,"reps":4},{"pct":50,"reps":2}]],["15 мин","Присед с лёгким грифом × 5",[{"pct":40,"reps":4},{"pct":50,"reps":2}]]],"finish":"90–105 мин · Итоги","extra":["Сравнение троек за цикл. Запись результата. Сверить оценки усилия с тренером, разобрать технику и убрать оборудование."],"cue":"Контроль тяги. Жим и присед оставь лёгкими, RPE до 6. Подведи итог по трём движениям."}
 };
+const coachCorrections={"Разогрев, 2 круга. Приставные шаги 30 с, наклон с прямой спиной × 8, шаг назад × 6.":"Разогрев, 2 круга. Приставные шаги 30 с, гуд монинг × 8, шаг назад × 6.","Подвижность, 1–2 круга. Раскачка таза назад на четвереньках × 8, раскрытие грудного отдела лёжа × 6.":"Подвижность, 1–2 круга. Поза ребёнка × 8, раскрытие грудного отдела лёжа × 6.","Активация, 2 круга. Мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.":"Активация, 2 круга. Ягодичный мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.","Боковая планка — 2×20 с на сторону":"Боковая планка на локте — 2×20 с на сторону","Боковая планка":"Боковая планка на локте","2 круга — Боковая планка 20 с.":"2 круга — Боковая планка на локте 20 с.","Боковая планка 20 с.":"Боковая планка на локте 20 с.","Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, круги руками × 10.":"Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, вращение плечом × 10.","Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, повороты корпуса сидя × 6.":"Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, русские скручивания × 6.","Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, шаг на низкую коробку × 5.":"Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, зашагивания на низкую коробку × 5.","Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, мост с маршем × 6, жим медбола от груди без броска × 8.":"Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, ягодичный мост с подъёмом ноги × 6, жим медбола от груди без броска × 8.","Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, мост на одной ноге × 5.":"Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, ягодичный мост на одной ноге × 5.","Разогрев, 2 круга. Марш с медболом у груди 40 с, наклоны × 8, присед с вытягиванием рук × 6.":"Разогрев, 2 круга. Марш с медболом у груди 40 с, гуд монинг × 8, присед с вытягиванием рук × 6.","Боковая планка — 2×30 с на сторону":"Боковая планка на локте — 2×30 с на сторону","Разогрев, 2 круга. Марш 40 с, гусеница × 4, наклон с руками на рёбрах × 8.":"Разогрев, 2 круга. Марш 40 с, гусеница × 4, гуд монинг с руками на рёбрах × 8.","Активация, 2 круга. Тяга гантели к поясу × 6, мост с остановкой × 8, отжимания от лавки × 6.":"Активация, 2 круга. Тяга гантели к поясу × 6, ягодичный мост с паузой × 8, отжимания от лавки × 6.","Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, наклон без веса × 6.":"Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, гуд монинг × 6.","Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, отведение таза назад × 8.":"Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, поза ребёнка × 8.","1 круг — Боковая планка 15 с.":"1 круг — Боковая планка на локте 15 с.","Боковая планка 15 с.":"Боковая планка на локте 15 с.","Активация, 2 круга. Вынос медбола от груди без броска × 6, шаг на коробку × 5, мост с паузой × 6.":"Активация, 2 круга. Вынос медбола от груди без броска × 6, зашагивания на низкую коробку × 5, ягодичный мост с паузой × 6.","Разогрев, 2 круга. Марш 30 с, наклон с отведением таза × 8, выпады назад × 5.":"Разогрев, 2 круга. Марш 30 с, гуд монинг × 8, выпады назад × 5.","Подвижность, 1–2 круга. Круги бедром с опорой × 6, перекаты в боковом выпаде × 5, разгибание грудного отдела у лавки × 6.":"Подвижность, 1–2 круга. Круговые вращения бедра с опорой × 6, казацкие приседания × 5, разгибание грудного отдела у лавки × 6.","Активация, 2 круга. Тяга лёгкой гири × 6, мост с маршем × 5, тяга гантели × 6.":"Активация, 2 круга. Тяга лёгкой гири × 6, ягодичный мост с подъёмом ноги × 5, тяга гантели × 6.","Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, круги руками × 8.":"Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, вращение плечом × 8.","Снятие, выход и один присед × 3":"Снятие, выход и возврат в стойки по командам × 3","Разогрев, 2 круга. Приставной шаг 30 с, наклон × 6, шаг назад × 5.":"Разогрев, 2 круга. Приставной шаг 30 с, гуд монинг × 6, шаг назад × 5.","Активация, 1 круг. Тяга гири с остановкой × 5, мост с паузой × 6, тяга гантели × 6.":"Активация, 1 круг. Тяга гири с остановкой × 5, ягодичный мост с паузой × 6, тяга гантели × 6.","Снятие, выход, присед и возврат по командам × 2":"Снятие, выход и возврат в стойки по командам × 2","Разогрев, 2 круга. Шаг с движением рук 40 с, наклон × 6, присед × 5.":"Разогрев, 2 круга. Шаг с движением рук 40 с, гуд монинг × 6, присед × 5.","Подвижность, 1–2 круга. Отведение таза на четвереньках × 6, повороты лёжа × 4, перекаты стоп × 8.":"Подвижность, 1–2 круга. поза ребёнка × 6, повороты лёжа × 4, перекаты стоп × 8.","Активация, 1 круг. Мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.":"Активация, 1 круг. Ягодичный мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.","0–5 · Разогрев, 2 круга. Приставные шаги 30 с, наклон с прямой спиной × 8, шаг назад × 6.":"0–5 · Разогрев, 2 круга. Приставные шаги 30 с, гуд монинг × 8, шаг назад × 6.","5–11 · Подвижность, 1–2 круга. Раскачка таза назад на четвереньках × 8, раскрытие грудного отдела лёжа × 6.":"5–11 · Подвижность, 1–2 круга. Поза ребёнка × 8, раскрытие грудного отдела лёжа × 6.","11–17 · Активация, 2 круга. Мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.":"11–17 · Активация, 2 круга. Ягодичный мост с паузой × 8, тяга лёгкой гантели × 8, противоположная рука и нога на четвереньках × 5.","0–5 · Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, круги руками × 10.":"0–5 · Разогрев, 2 круга. Марш с передачей медбола вокруг корпуса 30 с, боковой выпад × 5, вращение плечом × 10.","5–11 · Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, повороты корпуса сидя × 6.":"5–11 · Подвижность, 1–2 круга. Колено вперёд над стопой × 8, смена опорного колена в выпаде × 5, русские скручивания × 6.","11–17 · Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, шаг на низкую коробку × 5.":"11–17 · Активация, 2 круга. Присед с лёгкой гирей × 6, отжимания от лавки × 8, зашагивания на низкую коробку × 5.","11–17 · Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, мост с маршем × 6, жим медбола от груди без броска × 8.":"11–17 · Активация, 2 круга. Тяга на кольцах под лёгким углом × 6, ягодичный мост с подъёмом ноги × 6, жим медбола от груди без броска × 8.","11–17 · Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, мост на одной ноге × 5.":"11–17 · Активация, 2 круга. Присед в разножке × 5, жим лёгких гантелей на полу × 8, ягодичный мост на одной ноге × 5.","0–5 · Разогрев, 2 круга. Марш с медболом у груди 40 с, наклоны × 8, присед с вытягиванием рук × 6.":"0–5 · Разогрев, 2 круга. Марш с медболом у груди 40 с, гуд монинг × 8, присед с вытягиванием рук × 6.","0–5 · Разогрев, 2 круга. Марш 40 с, гусеница × 4, наклон с руками на рёбрах × 8.":"0–5 · Разогрев, 2 круга. Марш 40 с, гусеница × 4, гуд монинг с руками на рёбрах × 8.","11–17 · Активация, 2 круга. Тяга гантели к поясу × 6, мост с остановкой × 8, отжимания от лавки × 6.":"11–17 · Активация, 2 круга. Тяга гантели к поясу × 6, ягодичный мост с паузой × 8, отжимания от лавки × 6.","0–5 · Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, наклон без веса × 6.":"0–5 · Разогрев, 2 круга. Ходьба 45 с, шаг в сторону × 6, гуд монинг × 6.","5–11 · Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, отведение таза назад × 8.":"5–11 · Подвижность, 1–2 круга. Кошка на четвереньках × 6, поворот лёжа × 5, поза ребёнка × 8.","11–17 · Активация, 2 круга. Вынос медбола от груди без броска × 6, шаг на коробку × 5, мост с паузой × 6.":"11–17 · Активация, 2 круга. Вынос медбола от груди без броска × 6, зашагивания на низкую коробку × 5, ягодичный мост с паузой × 6.","0–5 · Разогрев, 2 круга. Марш 30 с, наклон с отведением таза × 8, выпады назад × 5.":"0–5 · Разогрев, 2 круга. Марш 30 с, гуд монинг × 8, выпады назад × 5.","5–11 · Подвижность, 1–2 круга. Круги бедром с опорой × 6, перекаты в боковом выпаде × 5, разгибание грудного отдела у лавки × 6.":"5–11 · Подвижность, 1–2 круга. Круговые вращения бедра с опорой × 6, казацкие приседания × 5, разгибание грудного отдела у лавки × 6.","11–17 · Активация, 2 круга. Тяга лёгкой гири × 6, мост с маршем × 5, тяга гантели × 6.":"11–17 · Активация, 2 круга. Тяга лёгкой гири × 6, ягодичный мост с подъёмом ноги × 5, тяга гантели × 6.","0–5 · Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, круги руками × 8.":"0–5 · Разогрев, 2 круга. Шаг с высоким бедром 30 с, присед × 6, вращение плечом × 8.","0–5 · Разогрев, 2 круга. Приставной шаг 30 с, наклон × 6, шаг назад × 5.":"0–5 · Разогрев, 2 круга. Приставной шаг 30 с, гуд монинг × 6, шаг назад × 5.","11–17 · Активация, 1 круг. Тяга гири с остановкой × 5, мост с паузой × 6, тяга гантели × 6.":"11–17 · Активация, 1 круг. Тяга гири с остановкой × 5, ягодичный мост с паузой × 6, тяга гантели × 6.","0–5 · Разогрев, 2 круга. Шаг с движением рук 40 с, наклон × 6, присед × 5.":"0–5 · Разогрев, 2 круга. Шаг с движением рук 40 с, гуд монинг × 6, присед × 5.","5–11 · Подвижность, 1–2 круга. Отведение таза на четвереньках × 6, повороты лёжа × 4, перекаты стоп × 8.":"5–11 · Подвижность, 1–2 круга. поза ребёнка × 6, повороты лёжа × 4, перекаты стоп × 8.","11–17 · Активация, 1 круг. Мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.":"11–17 · Активация, 1 круг. Ягодичный мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с."};
 function upgradeGroupDay(day, seed){
   var id = seed.id, plan = GROUP_2027[id];
   if(!day || !plan || day.groupRevision >= 1 || !Array.isArray(day.blocks)) return false;
@@ -2302,8 +2569,48 @@ function upgradeGroupDay(day, seed){
   if(day.duration===seed.duration) day.duration='105 мин';
   if(day.note===seed.note) day.note='<b>Задача дня</b> · '+plan.cue+'<br>Работа в парах. В односторонних упражнениях повторы указаны на каждую сторону.<br>'+seed.note;
   day.blocks=blocks;
-  day.groupRevision=1;
+  day.groupRevision=2;
   return true;
+}
+function removeClosingChecks(day,id){
+  if(!day || !GROUP_2027[id])return false;
+  var changed=false;
+  var safety=GROUP_2027[id].warm.find(t=>t.startsWith('17–20 · '));
+  if(safety){
+    var instruction=safety.split(' · ')[1];
+    if(day.warmup?.includes(safety)){
+      day.warmup=day.warmup.filter(t=>t!==safety);changed=true;
+    }
+    for(const block of day.blocks||[]){
+      if(block.id!==id+'_bwarm')continue;
+      var before=block.items.length;
+      block.items=block.items.filter(it=>!(it.type==='text' && it.name==='17–20 мин' && it.text===instruction));
+      if(block.items.length!==before)changed=true;
+    }
+    if(typeof day.note==='string' && !day.note.includes(instruction)){
+      day.note+='<br><b>Перед подходами</b> · '+instruction;
+      changed=true;
+    }
+  }
+  function closing(text){
+    return text==='100–105 · Записать вес, повторы и RPE, убрать оборудование.' ||
+      (id==='base27-w8d1'||id==='base27-w8d2') && GROUP_2027[id].extra.includes(text);
+  }
+  for(const block of day.blocks||[]){
+    if(block.id!==id+'_bgroupEnd')continue;
+    block.items=block.items.filter(it=>{
+      var skip=it.type==='text' && closing(it.name==='100–105'?it.name+' · '+it.text:it.text);
+      if(skip)changed=true;
+      return !skip;
+    });
+  }
+  if(changed)day.blocks=day.blocks.filter(b=>b.id!==id+'_bgroupEnd'||b.items.length);
+  for(const group of day.accessories||[]){
+    if(group.title===GROUP_2027[id].finish && group.items?.some(closing)){
+      group.items=group.items.filter(t=>!closing(t));changed=true;
+    }
+  }
+  return changed;
 }
 function migrateAllData(){
   try{
@@ -2351,13 +2658,38 @@ function migrateAllData(){
       }
     });
     SEED.workouts.filter(function(w){return w.courseId === 'strength-base-2027';}).forEach(function(seed){
-      function updateDay(day){
+      function updateDay(day,personal){
+        if(day && !day.storyVersion){
+          var oldTitle=seed.type==='dead'?'Тяга + Жим с паузой + Лёгкий присед':'Присед + Жим';
+          for(const key of ['title','quote','code','aphorism']){
+            if(!day[key] || (key==='title' && day.title===oldTitle)){
+              if(personal) delete day[key];
+              else day[key]=seed[key];
+            }
+          }
+          if(!personal){day.focus=seed.focus;day.rest=seed.rest;}
+          day.storyVersion=1;
+          changed=true;
+        }
+        if(day && day.groupRevision===1){
+          function updateText(t){return Object.hasOwn(coachCorrections,t)?coachCorrections[t]:t}
+          for(const block of day.blocks||[])for(const item of block.items||[]){
+            if(item.type==='text'){
+              item.name=updateText(item.name);
+              item.text=updateText(item.text);
+            }
+          }
+          if(day.warmup)day.warmup=day.warmup.map(updateText);
+          for(const a of day.accessories||[])if(a.items)a.items=a.items.map(updateText);
+          day.groupRevision=2;changed=true;
+        }
         if(adaptGymAccessories(day,seed)) changed = true;
         if(upgradeGroupDay(day,seed)) changed = true;
+        if(removeClosingChecks(day,seed.id)) changed=true;
       }
       updateDay(WORKOUTS.find(function(w){return w.id === seed.id;}));
       USERS.forEach(function(u){
-        updateDay(u.overrides?.[seed.id]);
+        updateDay(u.overrides?.[seed.id],true);
       });
     });
     if(changed) saveLocalData();
@@ -2603,7 +2935,7 @@ async function studentPushProgress(explicit){
       if(com){
         try{
           var c = JSON.parse(com);
-          if(c.rpe || c.text){
+          if(c.rpe || c.text || c.feeling || c.minutes){
             entry = entry || {};
             entry.comment = c;
             if(c.savedAt && (!entry.savedAt || c.savedAt > entry.savedAt)) entry.savedAt = c.savedAt;
@@ -2857,7 +3189,7 @@ function initLogin(){
    if(syncBtn) syncBtn.addEventListener('click', doSync);
   setTimeout(function(){ pinInput.focus(); }, 300);
   updateInfo();
-  if(CLOUD_BIN_ID){ fetchCloudData().then(function(r){ if(r && r.ok) updateInfo(); }).catch(function(){}); }
+  if(CLOUD_BIN_ID && location.protocol!=='file:'){ fetchCloudData().then(function(r){ if(r && r.ok) updateInfo(); }).catch(function(){}); }
 }
 
 function applyTheme(id){
@@ -2922,8 +3254,8 @@ function markLocked(w){
 }
 function wasManuallyUnlocked(w){ if(!currentUser) return false; return localStorage.getItem(storageKey('unlocked_' + w.id)) === '1'; }
 
-function heroSVG(type){
-  var c = TYPE_COLORS[type] || TYPE_COLORS.squat;
+function heroSVG(type,colors){
+  var c = colors || TYPE_COLORS[type] || TYPE_COLORS.squat;
   var u = 'h_' + type;
   if(type === 'dead'){
     return '<svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bg_' + u + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + c.bg1 + '"/><stop offset="60%" stop-color="' + c.bg2 + '"/><stop offset="100%" stop-color="#05060d"/></linearGradient><radialGradient id="gl_' + u + '" cx="0.7" cy="0.5" r="0.6"><stop offset="0%" stop-color="' + c.glow + '" stop-opacity="0.4"/><stop offset="100%" stop-color="' + c.glow + '" stop-opacity="0"/></radialGradient></defs><rect width="1200" height="260" fill="url(#bg_' + u + ')"/><rect width="1200" height="260" fill="url(#gl_' + u + ')"/><g transform="translate(850 40)" opacity="0.9"><rect x="-260" y="120" width="520" height="12" fill="#c8cdd6" rx="4"/><rect x="-282" y="70" width="28" height="115" fill="#8b0000" rx="4"/><rect x="-320" y="85" width="26" height="85" fill="#1e3a8a" rx="4"/><rect x="254" y="70" width="28" height="115" fill="#8b0000" rx="4"/><rect x="294" y="85" width="26" height="85" fill="#1e3a8a" rx="4"/><ellipse cx="0" cy="15" rx="22" ry="24" fill="#0a0a0a"/><path d="M -35 45 Q -30 75 -20 115 L 20 115 Q 30 75 35 45 Z" fill="#0a0a0a"/><rect x="-30" y="55" width="12" height="80" fill="#0a0a0a" rx="4"/><rect x="18" y="55" width="12" height="80" fill="#0a0a0a" rx="4"/><path d="M -20 115 L -30 205 L -10 205 L -5 125 Z" fill="#0a0a0a"/><path d="M 20 115 L 30 205 L 10 205 L 5 125 Z" fill="#0a0a0a"/></g></svg>';
@@ -2957,7 +3289,7 @@ function openDayModal(dayId){
   document.getElementById('modal-status').className = 'modal-status ' + (unlocked ? 'unlocked' : 'locked');
   document.getElementById('modal-icon').textContent = unlocked ? '🔓' : '🔒';
   document.getElementById('modal-title').textContent = w.title;
-  document.getElementById('modal-sub').textContent = w.date + ' · ' + w.weekday + ' · ' + w.duration;
+  document.getElementById('modal-sub').textContent = (w.focus?w.focus+' · ':'') + w.date + ' · ' + w.weekday + ' · ' + w.duration;
   var info = document.getElementById('modal-info');
   if(unlocked){
     if(mU) info.innerHTML = '🔓 Открыт <b>досрочно</b> по коду.';
@@ -2990,6 +3322,7 @@ function tryUnlockFromModal(){
 function goToModalDay(){
   if(!modalDayId || !currentUser) return;
   var w = getWorkoutForUser(currentUser, modalDayId);
+  if(w && !isUnlocked(w)) tryUnlockFromModal();
   if(!w || !isUnlocked(w)) return;
   saveAllNow();
   var wasDifferent = (currentId !== w.id);
@@ -3044,26 +3377,44 @@ function renderAll(){
   var w = getWorkoutForUser(currentUser, currentId) || studentCourseWorkouts()[0];
   if(!w){ console.error('renderAll: no workout'); return; }
   var c = TYPE_COLORS[w.type] || TYPE_COLORS.squat;
+  if(w.courseId==='strength-base-2027'){
+    var hue=[184,209,234,258,160,17,349,38][w.week-1];
+    if(hue!=null){
+      hue+=w.type==='dead'?14:0;
+      c={accent:'hsl('+hue+',75%,38%)',accent2:'hsl('+hue+',75%,30%)',
+         bg1:'hsl('+hue+',65%,22%)',bg2:'hsl('+hue+',55%,9%)',glow:'hsl('+hue+',90%,60%)'};
+    }
+  }
   document.documentElement.style.setProperty('--accent', c.accent);
   document.documentElement.style.setProperty('--accent-2', c.accent2);
-  var heroEl = document.getElementById('hero-svg'); if(heroEl) heroEl.innerHTML = heroSVG(w.type);
+  var heroEl = document.getElementById('hero-svg'); if(heroEl) heroEl.innerHTML = heroSVG(w.type,c);
   document.getElementById('hero-kicker').textContent = w.subtitle;
   document.getElementById('hero-title').textContent = w.title;
-  document.getElementById('hero-sub').textContent = w.date + ' · ' + w.weekday + ' · ' + w.duration;
+  document.getElementById('hero-sub').textContent = (w.focus?w.focus+' · ':'') + w.date + ' · ' + w.weekday + ' · ' + w.duration;
   document.getElementById('quote-bar').textContent = w.quote;
   document.getElementById('note-box').innerHTML = w.note || '';
+  if(w.rest){
+    var restLine=document.createElement('div');
+    restLine.style.marginTop='8px';
+    restLine.innerHTML='<b>Отдых</b> · '+esc(w.rest)+' В подсобке 60–90 сек.';
+    document.getElementById('note-box').append(restLine);
+  }
   var main = document.getElementById('main-content');
+  RoundTracker.stop();
   main.innerHTML = '';
-  (w.blocks || []).forEach(function(b){
+  var blocks=liftView(w.blocks || []);
+  for(var bi=0;bi<blocks.length;bi++){
+    var b=blocks[bi];
     var sec = document.createElement('div');
     sec.className = 'block-section';
-    sec.innerHTML = '<h2>' + esc(b.title) + '</h2>';
+    if(b.items?.length!==1 || !b.items[0].series || b.title!==b.items[0].name)
+      sec.innerHTML = '<h2>' + esc(b.title) + '</h2>';
     (b.items || []).forEach(function(it){
-      try{ sec.appendChild(renderItemStudent(it)); }
+      try{ sec.appendChild(it.series?renderLiftCard(it):renderItemStudent(it)); }
       catch(e){ console.error('item render:', e); }
     });
     main.appendChild(sec);
-  });
+  }
   applyLockState();
   renderCommentCard();
   restoreCheckState();
@@ -3119,7 +3470,83 @@ function updateItemAdjustDisplay(ex, it, itemAdj){
   var valEl = ex.querySelector('.ea-val');
   if(valEl) valEl.textContent = (itemAdj > 0 ? '−' + itemAdj + '%' : '0%');
 }
-function renderItemStudent(it){
+function isLiftPair(b,next){
+  if(!next || !/_bprep\d+$/.test(b.id) || next.id!==b.id.replace(/_bprep(\d+)$/,'_blift$1'))return false;
+  if(b.items?.length!==2 || next.items?.length!==1)return false;
+  var [intro,prep]=b.items, work=next.items[0];
+  return intro.type==='text' && prep.type==='percent' && work.type==='percent' &&
+    prep.lift===work.lift && prep.name===work.name+' · подводящие';
+}
+// The editor sees one list. Progress still uses the original item IDs and set indices.
+function liftView(blocks){
+  var result=[];
+  for(let i=0;i<blocks.length;i++){
+    const b=blocks[i],next=blocks[i+1];
+    if(isLiftPair(b,next)){
+      const minutes=b.title.match(/\d+\s*мин/)?.[0]||'';
+      result.push({...next,items:[joinLift(...b.items,next.items[0],minutes)]});
+      i++;
+      continue;
+    }
+    const items=[];
+    for(let j=0;j<(b.items||[]).length;j++){
+      const intro=b.items[j],prep=b.items[j+1],work=b.items[j+2];
+      if(intro.seriesFor && intro.seriesFor===work?.id && prep?.type==='percent' && work.type==='percent'){
+        items.push(joinLift(intro,prep,work,intro.seriesTime));j+=2;
+      }else items.push(intro);
+    }
+    result.push({...b,items});
+  }
+  return result;
+}
+function joinLift(intro,prep,work,time){
+  return {...work,series:{intro,prep,time,originalId:work.id},sets:[...prep.sets.map(s=>({...s,leadIn:true})),...work.sets]};
+}
+function liftParts(item){
+  const {series,sets,...work}=item;
+  const intro={...series.intro,seriesFor:work.id,seriesTime:series.time};
+  const prep={...series.prep,name:work.name+' · подводящие',lift:work.lift,sets:[]};
+  if(series.originalId!==work.id){
+    intro.id=work.id+'_intro';prep.id=work.id+'_prep';
+  }
+  work.sets=[];
+  for(const {leadIn,...set} of sets)(leadIn?prep:work).sets.push(set);
+  return [intro,prep,work];
+}
+function storedBlocks(blocks){
+  return blocks.map(b=>({...b,items:b.items.flatMap(it=>it.series && it.type==='percent'?liftParts(it):[it])}));
+}
+function renderLiftCard(item){
+  var [intro,prep,work]=liftParts(item);
+  var card=document.createElement('section');
+  card.className='exercise lift-card';
+  var warm=renderItemStudent(prep,true), mainLift=renderItemStudent(work);
+  var title=mainLift.querySelector('.exercise-title');
+  var adjust=mainLift.querySelector('.exercise-adjust');
+  var series=document.createElement('div');
+  series.className='lift-series';
+  warm.querySelector('.exercise-title').remove();
+  warm.querySelector('.exercise-adjust').remove();
+  var slider=adjust.querySelector('.ea-slider');
+  function syncWarm(value){
+    saveAdjustForItem(currentId,prep.id,value);
+    updateItemAdjustDisplay(warm,prep,value);
+    card.querySelector('.ea-val').textContent=value?'−'+value+'%':'0%';
+    title.querySelector('.rm-badge').textContent='1ПМ: '+(getRM(work.lift)||'—')+' кг';
+  }
+  slider.addEventListener('input',function(){if(!isWorkoutLocked())syncWarm(Number(slider.value));});
+  adjust.querySelector('.ea-reset')?.addEventListener('click',function(){syncWarm(0);});
+  var time=document.createElement('small');
+  time.textContent=item.series.time;
+  series.append(warm,mainLift);
+  card.append(title,adjust,renderItemStudent(intro),time,series);
+  return card;
+}
+function renderItemStudent(it,skipTechnique){
+  if(it.type==='text' && RoundTracker.enabled(getWorkoutForUser(currentUser,currentId))){
+    const tracked=RoundTracker.render(it);
+    if(tracked)return tracked;
+  }
   var rm = getRM(it.lift);
   if(it.type === 'percent'){
     var itemAdj = loadAdjustForItem(currentId, it.id);
@@ -3127,7 +3554,7 @@ function renderItemStudent(it){
     ex.className = 'exercise';
     ex.dataset.itemId = it.id;
     var adjBadge = itemAdj > 0 ? ' <span style="background:#e74c3c;color:#fff;padding:2px 8px;border-radius:6px;font-size:10px;">−' + itemAdj + '%</span>' : '';
-    var __srcTitle = getExerciseImgSrcByName(it.name);
+    var __srcTitle = window.movementPreview?.(it) ? null : getExerciseImgSrcByName(it.name);
     var __imgTitle = __srcTitle ? '<img class="ex-thumb-md lb-clickable" src="' + __srcTitle + '" alt="" loading="lazy" title="Открыть картинку" onclick="event.stopPropagation();openLightbox(\'' + __srcTitle + '\')" onerror="this.style.display=\'none\'">' : '';
     ex.innerHTML =
       '<div class="exercise-title"><div class="ex-title-row">' + __imgTitle + '<span class="ex-name">' + esc(it.name) + '</span></div><span class="rm-badge">1ПМ: ' + (rm ? rm : '—') + ' кг' + adjBadge + '</span></div>' +
@@ -3228,6 +3655,7 @@ function renderItemStudent(it){
       });
     }
     if(it.note) ex.insertAdjacentHTML('beforeend', '<div style="font-size:12px;color:var(--text-soft);margin-top:8px;font-style:italic">' + esc(it.note) + '</div>');
+    if(!skipTechnique)window.addMovementButtons?.(ex,it);
     return ex;
   }
   if(it.type === 'time'){
@@ -3268,11 +3696,12 @@ function renderItemStudent(it){
         '<div class="timer-controls"><button type="button" class="timer-play" data-timer-key="' + esc(key) + '" title="Старт/Пауза">' + icon + '</button><button type="button" class="timer-reset" data-timer-key="' + esc(key) + '" title="Сброс">↺</button></div>' +
         '<div class="timer-label">Подход ' + (s + 1) + '</div></div>';
     }
-    var __srcT = getExerciseImgSrcByName(it.name);
+    var __srcT = window.movementPreview?.(it) ? null : getExerciseImgSrcByName(it.name);
     var __imgT = __srcT ? '<img class="ex-thumb-md lb-clickable" src="' + __srcT + '" alt="" loading="lazy" title="Открыть картинку" onclick="event.stopPropagation();openLightbox(\'' + __srcT + '\')" onerror="this.style.display=\'none\'">' : '';
     exT.innerHTML = '<div class="exercise-title"><div class="ex-title-row">' + __imgT + '<span class="ex-name">' + esc(it.name) + '</span></div><span class="rm-badge">' + numSets + ' × ' + seconds + ' сек</span></div><div class="timers-container">' + timersHtml + '</div>' + (it.note ? '<div style="font-size:12px;color:var(--text-soft);margin-top:10px;font-style:italic">' + esc(it.note) + '</div>' : '');
     exT.querySelectorAll('.timer-play').forEach(function(btn){ btn.addEventListener('click', function(e){ e.stopPropagation(); toggleTimer(btn.dataset.timerKey); }); });
     exT.querySelectorAll('.timer-reset').forEach(function(btn){ btn.addEventListener('click', function(e){ e.stopPropagation(); resetTimer(btn.dataset.timerKey); }); });
+    window.addMovementButtons?.(exT,it);
     return exT;
   }
   var el = document.createElement('div');
@@ -3287,7 +3716,7 @@ function renderItemStudent(it){
     case 'rpe': desc = 'RPE ' + (it.rpe || 0) + ' · ' + (it.reps || 0) + ' × ' + (it.sets || 1); break;
     case 'text': desc = it.text || ''; break;
   }
-  var __srcSingle = getExerciseImgSrcByName(it.name);
+  var __srcSingle = window.movementPreview?.(it) ? null : getExerciseImgSrcByName(it.name);
   var __imgSingle = __srcSingle ? '<img class="ex-thumb-md lb-clickable" src="' + __srcSingle + '" alt="" loading="lazy" title="Открыть картинку" onclick="event.stopPropagation();openLightbox(\'' + __srcSingle + '\')" onerror="this.style.display=\'none\'">' : '';
   el.innerHTML = '<div class="check-single"></div>' + __imgSingle + '<div class="es-body"><div class="es-name">' + esc(it.name) + '</div><div class="es-desc">' + esc(desc) + '</div>' + (it.note ? '<div class="es-note">' + esc(it.note) + '</div>' : '') + '</div>';
   el.addEventListener('click', function(){
@@ -3299,6 +3728,7 @@ function renderItemStudent(it){
     updateProgress();
     showToast('Сохранено');
   });
+  window.addMovementButtons?.(el.querySelector('.es-body'),it);
   return el;
 }
 function isWorkoutLocked(){
@@ -3359,6 +3789,7 @@ function getDayProgress(dayId){
     if((state.sets || state.acc) && !state.items){ state = migrateOldProgress(state, dayId); localStorage.setItem(key, JSON.stringify(state)); }
     var w = getWorkoutForUser(currentUser, dayId);
     if(!w || !w.blocks) return {done: 0, total: 0, pct: 0};
+    if(RoundTracker.enabled(w))return RoundTracker.summary(w,state.items);
     var total = 0, done = 0;
     w.blocks.forEach(function(b){
       (b.items || []).forEach(function(it){
@@ -3367,7 +3798,9 @@ function getDayProgress(dayId){
         else total += 1;
       });
     });
-    Object.values(state.items || {}).forEach(function(s){
+    var activeIds=new Set(w.blocks.flatMap(b=>(b.items||[]).map(it=>String(it.id))));
+    Object.entries(state.items || {}).forEach(function([id,s]){
+      if(!activeIds.has(id))return;
       if(s.done) done += 1;
       if(s.sets) done += s.sets.length;
       if(Array.isArray(s.timers)){ s.timers.forEach(function(t){ if(t.done) done += 1; }); }
@@ -3415,6 +3848,10 @@ function saveCheckState(changedSet){
     var state = {items: {}, savedAt: Date.now()};
     document.querySelectorAll('#main-content [data-item-id]').forEach(function(el){
       var id = el.dataset.itemId, st = {};
+      if(el.roundState){
+        if(el.roundState.done||Object.keys(el.roundState.rounds||{}).length)state.items[id]=el.roundState;
+        return;
+      }
       var singleCheck = el.querySelector('.check-single');
       if(singleCheck && singleCheck.classList.contains('done')) st.done = true;
       var sets = el.querySelectorAll('.set');
@@ -3460,6 +3897,7 @@ function restoreCheckState(){
     var items = state.items || {};
     document.querySelectorAll('[data-item-id]').forEach(function(el){
       var st = items[el.dataset.itemId]; if(!st) return;
+      if(el.restoreRounds){el.restoreRounds(st);return;}
       var singleCheck = el.querySelector('.check-single');
       if(st.done && singleCheck){ singleCheck.classList.add('done'); el.classList.add('done'); }
       if(st.sets){
@@ -3470,6 +3908,12 @@ function restoreCheckState(){
   }catch(e){}
 }
 function updateProgress(){
+  if(currentUser && currentId && RoundTracker.enabled(getWorkoutForUser(currentUser,currentId))){
+    var report=getDayProgress(currentId);
+    document.getElementById('progress-fill').style.width=report.pct+'%';
+    document.getElementById('progress-text').textContent=report.pct+'% · полностью '+report.done+'/'+report.total;
+    renderCurrentLoad();return;
+  }
   var total = 0, done = 0;
   document.querySelectorAll('[data-item-id]').forEach(function(el){
     var sets = el.querySelectorAll('.set');
@@ -3506,7 +3950,21 @@ function trainingLoadSummary(workout, items, withinPeriod){
   if(!workout || !items) return summary;
   var names = new Map();
   (workout.blocks || []).forEach(function(block){
-    (block.items || []).forEach(function(item){ names.set(String(item.id), item.name); });
+    (block.items || []).forEach(function(item){
+      names.set(String(item.id), item.name);
+      var rounds=items[item.id]?.rounds;
+      if(!rounds || !RoundTracker.enabled(workout))return;
+      var totals=new Map();
+      for(const slot of RoundTracker.slots(item)){
+        var result=rounds[slot.key];
+        if(slot.unit!=='повт.' || !isRecordedTrainingLoad({kg:result?.kg,reps:result?.value}) || !result.kg)continue;
+        if(withinPeriod && !withinPeriod(result.at))continue;
+        var name=result.alt&&slot.alt?slot.alt:slot.name;
+        var amount=result.kg*result.value;
+        totals.set(name,(totals.get(name)||0)+amount);summary.kg+=amount;summary.counted++;
+      }
+      totals.forEach((kg,name)=>summary.exercises.push({name,kg}));
+    });
   });
   Object.keys(items).forEach(function(id){
     var item = items[id];
@@ -3536,12 +3994,40 @@ function trainingLoadCoverage(summary){
 function trainingLoadValue(summary){
   return !summary.counted && summary.unknown ? '—' : formatTrainingLoad(summary.kg);
 }
+function sessionStats(w,items){
+  var done=0,total=0,sum=0,rated=0,times=[];
+  for(const b of w.blocks||[])for(const it of b.items||[]){
+    if(it.type!=='percent')continue;
+    total+=it.sets.length;
+    var record=items?.[it.id];
+    for(const i of new Set(record?.sets||[])){
+      if(!it.sets[i])continue;
+      done++;
+      var load=record.loads?.[i];
+      if(isSetRpe(load?.rpe)){sum+=load.rpe;rated++;}
+      if(Number.isFinite(load?.performedAt)&&!load.estimated)times.push(load.performedAt);
+    }
+  }
+  var span=times.length>1?Math.round((Math.max(...times)-Math.min(...times))/60000):0;
+  return {done,total,rated,average:rated?Math.round(sum*10/rated)/10:null,span:span>0&&span<1440?span:null};
+}
 function renderCurrentLoad(){
   var card = document.getElementById('student-training-load');
   if(!card || !currentUser || !currentId) return;
   var workout = getWorkoutForUser(currentUser, currentId);
-  var summary = trainingLoadSummary(workout, readWorkoutProgress(currentId).items);
-  card.innerHTML = '<h3>Тоннаж тренировки</h3><strong class="load-total">' +
+  var items=readWorkoutProgress(currentId).items;
+  var summary = trainingLoadSummary(workout, items);
+  var heading='<h3>Тоннаж тренировки</h3>';
+  if(workout?.courseId==='strength-base-2027'){
+    var stats=sessionStats(workout,items), minutes=loadCommentForDay(currentId).minutes;
+    var review=workout.id==='base27-w8d1'?'Обсуди с партнёром тройки в приседе и жиме. Сверь оценку усилия с тренером.':
+      workout.id==='base27-w8d2'?'Сравни контрольные тройки за цикл и обсуди технику с тренером.':'';
+    heading='<h3>Итоги тренировки</h3>'+RoundTracker.bars(RoundTracker.summary(workout,items))+(review?'<p>'+review+'</p>':'')+
+      '<div class="load-row">Подходы со штангой<b>'+stats.done+' из '+stats.total+'</b></div>'+
+      '<div class="load-row">Средний RPE подходов<b>'+(stats.rated?loadNumber.format(stats.average)+' / 10 · оценено '+stats.rated:'—')+'</b></div>'+
+      '<div class="load-row">'+(minutes?'Длительность':'Между первым и последним подходом')+'<b>'+((minutes||stats.span)?Number(minutes||stats.span)+' мин':'—')+'</b></div><p>Общий тоннаж</p>';
+  }
+  card.innerHTML = heading+'<strong class="load-total">' +
     trainingLoadValue(summary) + '</strong><p class="load-coverage">' + trainingLoadCoverage(summary) + '</p>' +
     summary.exercises.map(function(exercise){
       return '<div class="load-row"><span>' + esc(exercise.name) + '</span><b>' +
@@ -3654,6 +4140,8 @@ document.querySelectorAll('.admin-tab[data-admin-tab]').forEach(function(tab){
 
 document.getElementById('reset-workout').addEventListener('click', function(){
   if(!confirm('Сбросить отметки текущего дня?')) return;
+  RoundTracker.stop();
+  document.querySelectorAll('#main-content .rt-card').forEach(el=>el.restoreRounds({}));
   document.querySelectorAll('.set.done').forEach(function(s){ s.classList.remove('done'); });
   document.querySelectorAll('.check-single.done').forEach(function(s){ s.classList.remove('done'); });
   document.querySelectorAll('.exercise-single.done').forEach(function(s){ s.classList.remove('done'); });
@@ -3802,7 +4290,7 @@ document.getElementById('modal-code-input').addEventListener('input', function()
   if(!modalDayId || !currentUser) return;
   var w = getWorkoutForUser(currentUser, modalDayId); if(!w) return;
   var ent = normalizeCode(document.getElementById('modal-code-input').value), ok = normalizeCode(w.code);
-  document.getElementById('modal-go').disabled = (ent !== ok);
+  document.getElementById('modal-go').disabled = !ent || ent !== ok;
   if(ent === ok) document.getElementById('modal-code-error').textContent = '';
 });
 document.getElementById('day-modal').addEventListener('click', function(e){ if(e.target.id === 'day-modal') closeDayModal(); });
@@ -4029,7 +4517,7 @@ function adminOpenWorkoutEdit(dayId, targetPin){
     '<button class="admin-med-btn" onclick="openDelavierForBlock()" style="background:#3498db;color:#fff;border-color:#3498db;">📚 Делавье</button>' +
     '</div><div id="we-blocks"></div></div>';
   box.innerHTML = headerHtml + targetBarHtml + warnHtml + mainHtml + blocksHtml;
-  __editBlocks = JSON.parse(JSON.stringify(w.blocks || []));
+  __editBlocks = liftView(JSON.parse(JSON.stringify(w.blocks || [])));
   renderEditBlocks();
 }
 function adminChangeTarget(dayId, newT){ adminOpenWorkoutEdit(dayId, newT || null); }
@@ -4067,6 +4555,7 @@ function renderEditBlocks(){
 }
 function typeBadge(t){ return '<span class="type-badge t-' + t + '">' + (TYPE_LABEL[t] || t) + '</span>'; }
 function describeItem(it){
+  if(it.series)return [it.series.time,it.series.intro.text,it.sets.length+' подх.',it.sets.map(s=>s.pct+'% × '+s.reps).join(' → ')].filter(Boolean).join(' · ');
   switch(it.type){
     case 'percent': return '% от 1ПМ · ' + (it.sets || []).length + ' подходов';
     case 'weight': return (it.weight || 0) + ' ' + (it.weightUnit || 'кг') + ' × ' + (it.reps || 0) + ' · ' + (it.sets || 1) + ' подх.';
@@ -4079,7 +4568,7 @@ function describeItem(it){
   }
 }
 function renderItemEditRow(it, bi, ii){
-  var __srcE = getExerciseImgSrcByName(it.name);
+  var __srcE = window.movementPreview?.(it) || getExerciseImgSrcByName(it.name);
   var __imgE = __srcE ? '<img class="ex-thumb-sm" src="' + __srcE + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '';
   return '<div class="item-edit"><div class="ie-main">' + __imgE + '<div class="ie-text"><div class="ie-name">' + esc(it.name) + typeBadge(it.type) + '</div><div class="ie-desc">' + esc(describeItem(it)) + '</div></div></div>' +
     '<div class="ie-actions">' +
@@ -4152,6 +4641,11 @@ function renderItemFields(){
   }else{
     h = '<div class="we-field"><label>Текст упражнения</label><textarea id="im-text" rows="3">' + esc(window.__imWorking.text || '') + '</textarea></div>';
   }
+  var series=window.__imWorking.series;
+  if(series && type==='percent'){
+    h='<div class="we-field"><label for="im-intro">Подготовка</label><input id="im-intro" value="'+esc(series.intro.text)+'"></div>'+
+      '<div class="we-field"><label for="im-time">Время на движение</label><input id="im-time" value="'+esc(series.time||'')+'"></div>'+h;
+  }
   box.innerHTML = h;
   if(type === 'percent') renderModalSets();
 }
@@ -4183,6 +4677,10 @@ function collectItemFromModal(){
   w.type = document.getElementById('im-type').value;
   w.note = document.getElementById('im-note').value.trim();
   if(w.type === 'percent'){
+    if(w.series){
+      w.series.intro.text=document.getElementById('im-intro').value.trim();
+      w.series.time=document.getElementById('im-time').value.trim();
+    }
     w.lift = document.getElementById('im-lift').value;
     if(!Array.isArray(w.sets)) w.sets = [{pct: 60, reps: 5}];
     w.sets = w.sets.filter(function(s){ return s && parseFloat(s.pct) > 0; });
@@ -4208,12 +4706,17 @@ function collectItemFromModal(){
   }else if(w.type === 'text'){
     w.text = document.getElementById('im-text').value.trim();
   }
+  if(w.type!=='percent')delete w.series;
   return w;
 }
 function confirmItem(){
   var it = collectItemFromModal();
   if(!it.id) it.id = genId('i');
-  if(__editItemCtx.mode === 'edit'){ __editBlocks[__editItemCtx.bi].items[__editItemCtx.ii] = it; }
+  if(__editItemCtx.mode === 'edit'){
+    var block=__editBlocks[__editItemCtx.bi],old=block.items[__editItemCtx.ii];
+    if(old.series && block.title===old.name)block.title=it.name;
+    block.items[__editItemCtx.ii] = it;
+  }
   else{ __editBlocks[__editItemCtx.bi].items.push(it); }
   closeItemModal();
   renderEditBlocks();
@@ -4267,8 +4770,9 @@ function adminSaveWorkout(dayId, targetPin){
     aphorism: document.getElementById('we-aphorism').value,
     code: document.getElementById('we-code').value,
     note: document.getElementById('we-note').value,
-    blocks: JSON.parse(JSON.stringify(__editBlocks))
+    blocks: JSON.parse(JSON.stringify(storedBlocks(__editBlocks)))
   };
+  if(baseW.courseId==='strength-base-2027') data.storyVersion=1;
   if(targetPin){
     var u = USERS.find(function(x){ return String(x.pin) === String(targetPin); }); if(!u) return;
     if(!u.overrides) u.overrides = {};
@@ -4395,7 +4899,7 @@ function getAthleteData(pin){
       if(adj){ var n = parseInt(adj); if(n > 0){ localAdjust = n; hasLocal = true; } }
       var com = localStorage.getItem(base + 'comment_' + w.id);
       if(com){
-        try{ var c = JSON.parse(com); if(c.rpe || c.text){ localComment = c; localSavedAt = Math.max(localSavedAt, c.savedAt || 0); hasLocal = true; } }catch(e){}
+        try{ var c = JSON.parse(com); if(c.rpe || c.text || c.feeling || c.minutes){ localComment = c; localSavedAt = Math.max(localSavedAt, c.savedAt || 0); hasLocal = true; } }catch(e){}
       }
       if(w.blocks){
         w.blocks.forEach(function(b){
@@ -4453,6 +4957,7 @@ function analyzeDay(pin, w, entry){
     result.savedAt = entry.savedAt || 0;
   }
   var items = (entry && entry.items) || {};
+  if(RoundTracker.enabled(ww))return Object.assign(result,RoundTracker.summary(ww,items));
   ww.blocks.forEach(function(b){
     (b.items || []).forEach(function(it){
       var st = items[it.id];
@@ -4562,7 +5067,7 @@ function renderAnalytics(){
   workouts.forEach(function(w){
     try{
       var st = analyzeDay(pin, w, data[w.id]);
-      if(st.pct === 100) completed++; else if(st.pct > 0) inProgress++; else notStarted++;
+      if(st.pct === 100) completed++; else if(st.pct > 0 || st.started) inProgress++; else notStarted++;
       totalPct += st.pct;
     }catch(e){}
   });
@@ -4616,13 +5121,16 @@ function renderAnalytics(){
   workouts.forEach(function(w){
     try{
       var st = analyzeDay(pin, w, data[w.id]);
-      var cls = st.pct === 100 ? 'completed' : st.pct > 0 ? 'in-progress' : 'not-started';
-      var statusCls = st.pct === 100 ? 's-completed' : st.pct > 0 ? 's-progress' : 's-none';
-      var statusText = st.pct === 100 ? '✅ Завершено' : st.pct > 0 ? '🔄 В процессе' : '⚪ Не начато';
+      var started=st.pct>0||st.started;
+      var cls = st.pct === 100 ? 'completed' : started ? 'in-progress' : 'not-started';
+      var statusCls = st.pct === 100 ? 's-completed' : started ? 's-progress' : 's-none';
+      var statusText = st.pct === 100 ? '✅ Завершено' : started ? '🔄 В процессе' : '⚪ Не начато';
       var meta = '';
-      if(st.pct > 0) meta += '<span>Прогресс: <b>' + st.done + '/' + st.total + ' (' + st.pct + '%)</b></span>';
+      if(started) meta += '<span>Выполнено полностью · <b>' + st.done + '/' + st.total + '</b> · прогресс <b>'+ st.pct + '%</b></span>';
       if(st.adjust) meta += '<span>Нагрузка: <b style="color:#c0392b;">−' + st.adjust + '%</b></span>';
       if(st.comment && st.comment.rpe) meta += '<span>RPE: <b>' + st.comment.rpe + '/10</b></span>';
+      if(st.comment?.feeling) meta+='<span>Самочувствие · <b>'+esc(st.comment.feeling)+'</b></span>';
+      if(st.comment?.minutes) meta+='<span>Длительность · <b>'+Number(st.comment.minutes)+' мин</b></span>';
       if(st.savedAt){ var t = new Date(st.savedAt); if(!isNaN(t.getTime())){ meta += '<span>Сохранено: <b>' + String(t.getDate()).padStart(2, '0') + '.' + String(t.getMonth() + 1).padStart(2, '0') + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + '</b></span>'; } }
       var commentHtml = '';
       if(st.comment && st.comment.text) commentHtml = '<div class="analytics-day-comment"><b>💬 Комментарий:</b> ' + esc(st.comment.text) + '</div>';
@@ -4639,6 +5147,7 @@ function renderAnalytics(){
         (meta ? '<div class="analytics-day-meta">' + meta + '</div>' : '') +
         (data[w.id] ? renderCoachDayLoad(user, w, data[w.id]) : '') +
         commentHtml +
+        (data[w.id] ? RoundTracker.report(st) : '') +
         setEditRowsHtml +
         detailsHtml + '</div>';
     }catch(e){ console.error('analytics day:', e); }
@@ -4793,6 +5302,9 @@ function bindCoachTrainingLoad(card, user, data){
   });
   trainingRows.forEach(function(row){
     Object.values(row.items).forEach(function(item){
+      for(const v of Object.values(item?.rounds||{})){
+        if(v?.kg>0 && v.value>0 && Number.isFinite(v.at))latest=Math.max(latest,v.at);
+      }
       if(!item || !Array.isArray(item.sets)) return;
       new Set(item.sets).forEach(function(index){
         var ts = item.loads && item.loads[index] && item.loads[index].performedAt;
@@ -4897,6 +5409,7 @@ async function adminPullAnalyticsCloud(){
 <dialog id="training-tools-dialog" aria-labelledby="training-tools-title">
   <header>
     <h2 id="training-tools-title">Инструменты</h2>
+    <a href="gallery.html" target="_blank" rel="noopener" style="font-size:14px;color:#155382">Техника упражнений</a>
     <button type="button" id="training-tools-close">Закрыть</button>
   </header>
   <div class="training-tools-content"></div>
