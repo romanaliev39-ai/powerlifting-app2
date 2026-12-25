@@ -19,8 +19,14 @@ dialog.innerHTML=`<style>
 #reading h2{font-size:20px;margin:18px 0 8px}
 #reading p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
 #reading img{width:100%;max-width:420px;margin-top:10px}
-</style><header><strong>📚 Библиотека</strong><button type="button">Закрыть ×</button></header>
-<main><input type="search" placeholder="Поиск по статьям" aria-label="Поиск по статьям"><small>21 статья в авторской редакции. Исследования отдельно не проверялись.</small><button type="button">← Все статьи</button><div></div><p hidden>Ничего не найдено</p></main>`;
+#reading-movements{padding:16px}
+#reading-movements ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:0;list-style:none}
+#reading-movements li button{width:100%;height:100%;background:white;border-radius:10px;text-align:left}
+#reading-movements img{display:block;height:86px;object-fit:contain;margin:0 0 6px}
+#reading nav{padding:8px 16px}
+#reading nav [aria-pressed=true]{background:#e5effb;border-radius:8px}
+</style><header><strong>📚 Библиотека</strong><button type="button">Закрыть ×</button></header><nav aria-label="Разделы справочника"><button type="button" aria-pressed="true">Статьи</button><button type="button" aria-pressed="false">Движения</button></nav>
+<main><input type="search" placeholder="Поиск по статьям" aria-label="Поиск по статьям"><small>21 статья в авторской редакции. Исследования отдельно не проверялись.</small><button type="button">← Все статьи</button><div></div><p hidden>Ничего не найдено</p></main><section id="reading-movements" hidden><input type="search" aria-label="Поиск по движениям" placeholder="Поиск по движениям"><ul></ul><p role="status"></p></section>`;
 document.body.append(dialog);
 const main=dialog.querySelector('main'), search=main.querySelector('input'), back=main.querySelector('button');
 main.querySelector('div').innerHTML=articles;
@@ -42,7 +48,35 @@ function filter(pick){
  }
  main.lastElementChild.hidden=count>0;
 }
+const movementPanel=dialog.querySelector('#reading-movements');
+const movementSearch=movementPanel.querySelector('input');
+const [articlesButton,movementsButton]=dialog.querySelectorAll('nav button');
+function selectSection(movements){
+ main.hidden=movements;
+ movementPanel.hidden=!movements;
+ articlesButton.setAttribute('aria-pressed',String(!movements));
+ movementsButton.setAttribute('aria-pressed',String(movements));
+}
+function drawMovements(){
+ const list=movementPanel.querySelector('ul');
+ const catalog=window.movementReference;
+ list.replaceChildren();
+ const matches=(catalog?.entries||[]).filter(entry=>norm(entry.name).includes(norm(movementSearch.value)));
+ for(const {id,name} of matches){
+  const row=document.createElement('li'),button=document.createElement('button'),img=document.createElement('img');
+  button.type='button';
+  img.alt='';img.loading='lazy';img.src='art/'+String(id).padStart(2,'0')+'.png';
+  button.append(img,name);
+  button.onclick=()=>catalog.open(id);
+  row.append(button);list.append(row);
+ }
+ movementPanel.querySelector('[role=status]').textContent=matches.length?'Найдено упражнений — '+matches.length:'Упражнения не найдены';
+}
+articlesButton.onclick=()=>selectSection(false);
+movementsButton.onclick=()=>{selectSection(true);drawMovements();movementSearch.focus()};
+movementSearch.oninput=drawMovements;
 function show(pick){
+ selectSection(false);
  search.value='';
  for(const {items} of groups)for(const item of items)item.open=item===pick;
  filter(pick);

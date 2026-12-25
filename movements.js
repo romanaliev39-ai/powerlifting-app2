@@ -233,7 +233,7 @@ const refs={"Разогрев, 2 круга. Шаг с высоким колен
 "Разогрев, 2 круга. Шаг с движением рук 40 с, гуд монинг × 6, присед × 5.":[51,64,54],
 "Подвижность, 1–2 круга. поза ребёнка × 6, повороты лёжа × 4, перекаты стоп × 8.":[74,87,63],
 "Активация, 1 круг. Ягодичный мост с паузой × 5, тяга лёгкой гантели × 5, статическое удержание старта без веса 3×3 с.":[47,21,14]};
-const sources=entries.map((_,i)=>['art/'+String(i+1).padStart(2,'0')+'.png']);
+const sources=entries.map((_,i)=>['animations/'+String(i+1).padStart(2,'0')+'.gif']);
 sources[7].push('art/08-return.png');
 const guides=[
 ["Собрать устойчивый присед на всю глубину","Квадрицепсы, ягодичные и приводящие мышцы. Корпус стабилизируют мышцы живота и спины","Вдохни и напряги корпус перед спуском. Выдохни после трудной части подъёма","Присед со штангой — контроль глубины и опоры стоп","Уложи гриф на верх спины, сними со стоек и поставь стопы удобно. Согни колени и таз одновременно. Встань, удерживая гриф над серединой стопы","Давление всей стопой в пол, работа бёдер и ягодиц на подъёме","Остановись чуть выше точки потери опоры и проверь стойку","Плавно вниз, уверенно вверх","Толкай помост от себя"],
@@ -372,9 +372,9 @@ function show(id,it){
    const img=el('img');img.alt=name+(files.length>1?' · '+(i+1):'');img.src=src;
    pic.append(img);
 
-     const label=id===8?(i?'Возврат':'Выход'):'PNG';
+     const format=src.endsWith('.gif')?'GIF':'PNG'; const label=id===8?(i?'Возврат · ':'Выход · ')+format:format;
      const link=el('a','↓ Скачать '+label,'mv-action');
-     link.href=src;link.download=name+' — '+label+'.png';toolbar.append(link);
+     link.href=src;link.download=name+' — '+label+'.'+format.toLowerCase();toolbar.append(link);
  });
 
  head.className='mv-row mv-head';
@@ -411,6 +411,10 @@ window.addMovementButtons=(target,it)=>{
  const alternative=ids.length===1 && ({18:50,31:32})[ids[0]];
  if(alternative)row.append(button('Замена · '+entries[alternative-1][0],()=>show(alternative)));
  target.append(row)
+};
+window.movementReference = {
+  entries: entries.map(([name],index)=>({id:index+1,name})),
+  open: id=>show(id)
 };
 let galleryGrid;
 function gallery(){

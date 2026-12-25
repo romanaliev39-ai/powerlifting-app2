@@ -473,6 +473,7 @@ h2{font-size:18px;margin:28px 0 14px;padding-left:14px;border-left:4px solid var
 .course-date-controls button{margin:0}
 #tab-courses{padding:0 12px}
 button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font-family:inherit}
+.set[data-skip]::after,.set.done[data-outcome]::after{content:attr(data-outcome);display:block;font-size:12px;font-weight:700;color:#713d00}.set[data-skip]{border:2px dashed #b87625}
 </style>
 <link rel="stylesheet" href="movements.css?v=2027-6">
 <script src="movements.js?v=2027-6"></script>
@@ -604,6 +605,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
         <input type="number" id="se-rpe" min="1" max="10" step="0.5" inputmode="decimal" placeholder="1–10">
       </div>
       <div class="we-field">
+        <button type="button" class="modal-btn secondary" onclick="skipCurrentSet()">Пропустил подход</button>
         <label for="se-note">Заметка к подходу (необязательно)</label>
         <input type="text" id="se-note" placeholder="Например: не хватило одного повтора" maxlength="200">
       </div>
@@ -727,6 +729,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
     <button class="admin-tab active" data-admin-tab="users">👥 Пользователи</button>
     <button class="admin-tab" data-admin-tab="courses">Курсы</button>
     <button class="admin-tab" data-admin-tab="workouts">🏋️ Тренировки</button>
+    <button class="admin-tab" data-admin-tab="group">Группа сегодня</button>
     <button class="admin-tab" data-admin-tab="analytics">📊 Аналитика</button>
     <button class="admin-tab" data-admin-tab="history">📜 История</button>
     <button class="admin-tab" data-admin-tab="cloud">☁️ Облако</button>
@@ -778,6 +781,7 @@ button.tab{border-top:0;border-left:0;border-right:0;background:transparent;font
     <div id="admin-workout-edit" style="display:none;"></div>
   </div>
 
+  <div class="admin-panel" id="admin-panel-group"><h2>Группа сегодня</h2><button class="admin-med-btn" onclick="refreshGroupToday()">Обновить отчёты</button> <span id="group-status" role="status"></span><div id="group-list"></div></div>
   <div class="admin-panel" id="admin-panel-analytics">
     <h2>📊 Аналитика по атлетам</h2>
     <p id="admin-analytics-course" class="course-context"></p>
@@ -3604,6 +3608,7 @@ function renderItemStudent(it,skipTechnique){
         }
       }
       set.innerHTML = '<button type="button" class="set-edit" title="Изменить подход">✏️</button><span class="pct">' + pctLabel + '</span><span class="kg">' + kgDisplay + '</span><span class="reps">× ' + displayReps + '</span>';
+      if(edit && Number(edit.reps)<Number(s.reps))set.dataset.outcome='Частично';
       var weightLabel = set.querySelector('.kg');
       var weightButton = document.createElement('button');
       weightButton.type = 'button';
@@ -3621,6 +3626,7 @@ function renderItemStudent(it,skipTechnique){
       set.addEventListener('click', function(e){
         if(e.target.closest && e.target.closest('.set-edit, .training-plate-weight')) return;
         if(isWorkoutLocked()) return;
+        delete set.dataset.skip;delete set.dataset.outcome;
         set.classList.toggle('done');
         saveCheckState(set);
         updateProgress();
@@ -3841,6 +3847,8 @@ function refreshRecordedSet(itemId, index, markDone){
   });
   var set = exercise && exercise.querySelectorAll('.set')[index];
   if(!set || (!markDone && !set.classList.contains('done'))) return;
+  delete set.dataset.skip;
+  if(Number(loadSetEdits(currentId,itemId)[index]?.reps)<Number(JSON.parse(set.dataset.trainingPlan||'{}').reps))set.dataset.outcome='Частично';else delete set.dataset.outcome;
   set.classList.add('done');
   saveCheckState(set);
   updateProgress();
@@ -3864,6 +3872,7 @@ function saveCheckState(changedSet){
         var oldLoads = previous[id] && previous[id].loads || {};
         var loads = {};
         sets.forEach(function(s, i){
+          if(s.dataset.skip){(st.skipped ||= {})[i]=JSON.parse(s.dataset.skip);return;}
           if(!s.classList.contains('done')) return;
           done.push(i);
           var recorded = oldLoads[i];
@@ -3887,7 +3896,7 @@ function saveCheckState(changedSet){
         });
         if(tStates.length) st.timers = tStates;
       }
-      if(st.done || st.sets || st.timers) state.items[id] = st;
+      if(st.done || st.sets || st.timers || st.skipped) state.items[id] = st;
     });
     localStorage.setItem(progressKeyFor(currentId), JSON.stringify(state));
   }catch(e){}
@@ -3895,6 +3904,7 @@ function saveCheckState(changedSet){
 function restoreCheckState(){
   if(!currentUser || !currentId) return;
   try{
+    previousAttemptHints();
     var key = progressKeyFor(currentId);
     var state = JSON.parse(localStorage.getItem(key) || '{}');
     if((state.sets || state.acc) && !state.items){ state = migrateOldProgress(state, currentId); localStorage.setItem(key, JSON.stringify(state)); }
@@ -3904,6 +3914,7 @@ function restoreCheckState(){
       if(el.restoreRounds){el.restoreRounds(st);return;}
       var singleCheck = el.querySelector('.check-single');
       if(st.done && singleCheck){ singleCheck.classList.add('done'); el.classList.add('done'); }
+      for(const [i,v] of Object.entries(st.skipped||{})){const set=el.querySelectorAll('.set')[i];if(set){set.dataset.skip=JSON.stringify(v);set.dataset.outcome='Пропущен';}}
       if(st.sets){
         var sets = el.querySelectorAll('.set');
         st.sets.forEach(function(i){ if(sets[i]) sets[i].classList.add('done'); });
@@ -4134,6 +4145,7 @@ document.querySelectorAll('.admin-tab[data-admin-tab]').forEach(function(tab){
       if(tab.dataset.adminTab === 'courses') renderTrainerCourses();
       if(tab.dataset.adminTab === 'cloud') updateCloudStatus();
       if(tab.dataset.adminTab === 'workouts') renderAdminWorkouts();
+      if(tab.dataset.adminTab === 'group') refreshGroupToday();
       if(tab.dataset.adminTab === 'analytics'){
         renderAnalytics();
         adminPullAnalyticsCloud();
@@ -4888,6 +4900,113 @@ function adminResetToSeed(){
   showToast('Сброшено');
 }
 
+function recordedAttempts(user, workout, entry) {
+  const events = [];
+  for (const block of workout.blocks || []) for (const item of block.items || []) {
+    const state = entry.items?.[item.id];
+    if (!state) continue;
+    const add = (name, index, at, status, detail, note) =>
+      events.push({name, index, at:Number(at)||0, status, detail, note:note||''});
+    for (const [index, load] of Object.entries(state.loads || {})) {
+      const plan = load.plan?.reps ?? item.sets?.[index]?.reps;
+      const partial = Number(plan)>0 && load.reps!=null && load.reps<plan;
+      const detail = [load.kg!=null ? load.kg+' кг' : '', load.reps!=null ? load.reps+' повт.' : '',load.rpe?'RPE '+load.rpe:''].filter(Boolean).join(' · ');
+      add(item.name,+index,load.performedAt,partial?'Частично':'Выполнен',detail,entry.setEdits?.[item.id]?.[index]?.note);
+    }
+    for (const [index, skip] of Object.entries(state.skipped || {}))
+      add(item.name,+index,skip.at,'Пропущен','',skip.note);
+    for (const slot of RoundTracker.slots(item)) {
+      const record=state.rounds?.[slot.key];
+      if (!record || record.legacy) continue;
+      const goal=record.alt?slot.altGoal:slot.goal;
+      add(record.alt?slot.alt:slot.name,slot.i,record.at,record.value===0?'Пропущен':record.value<goal?'Частично':'Выполнен',
+        (record.kg?record.kg+' кг · ':'')+record.value+' / '+goal+' '+slot.unit,record.note);
+    }
+  }
+  return events.sort((a,b)=>b.at-a.at);
+}
+function formatAttempt(event) {
+  return [event.name,'подход '+(event.index+1),event.status,event.detail,event.note].filter(Boolean).join(' · ');
+}
+function showGroupToday() {
+  const list=document.getElementById('group-list');
+  list.replaceChildren();
+  const today=new Date().toDateString();
+  for (const user of USERS) {
+    const data=getAthleteData(user.pin), events=[], comments=[];
+    let active=false;
+    for (const [day,entry] of Object.entries(data)) {
+      const dayId=WORKOUTS.find(w=>String(w.id)===day)?.id;
+      const workout=getWorkoutForUser(user,dayId);
+      if (!workout) continue;
+      events.push(...recordedAttempts(user,workout,entry).filter(e=>new Date(e.at).toDateString()===today));
+      if(new Date(entry.savedAt).toDateString()===today)active=true;
+      if(entry.comment?.text && new Date(entry.comment.savedAt).toDateString()===today)comments.push(entry.comment);
+    }
+    events.sort((a,b)=>b.at-a.at);comments.sort((a,b)=>b.savedAt-a.savedAt);
+    const card=document.createElement('section');card.className='analytics-day';
+    const title=document.createElement('strong');title.textContent=user.name;card.append(title);
+    const line=text=>{const p=document.createElement('div');p.textContent=text;card.append(p)};
+    if(events.length){
+      line(['Выполнен','Частично','Пропущен'].map((status,i)=>['Выполнено','Частично','Пропущено'][i]+' '+events.filter(e=>e.status===status).length).join(' · '));
+      line('Последняя отметка · '+new Date(events[0].at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+' · '+formatAttempt(events[0]));
+      for(const event of events.slice(1).filter(e=>e.status!=='Выполнен'))line(formatAttempt(event));
+    }else line(active?'Есть обновление за сегодня без датированных подходов':'За сегодня отметок пока нет');
+    if(comments.length)line('Комментарий · '+comments[0].text);
+    list.append(card);
+  }
+}
+async function refreshGroupToday(){
+  showGroupToday();
+  const status=document.getElementById('group-status');
+  status.textContent='Загружаем отчёты…';
+  const result=await fetchCloudProgressOnly();
+  if(!isAdmin)return;
+  status.textContent=result.ok?'Отчёты обновлены в '+new Date().toLocaleTimeString('ru'):result.error;
+  showGroupToday();
+}
+function previousAttemptHints(){
+  if(!currentUser)return;
+  const cardNodes=document.querySelectorAll('#main-content [data-item-id]');
+  if(!cardNodes.length)return;
+  const previous=new Map(), user=currentUser;
+  for(const w of WORKOUTS){
+    if(String(w.id)===String(currentId))continue;
+    const entry=readWorkoutProgress(w.id);
+    if(!entry.items)continue;
+    const workout=getWorkoutForUser(user,w.id);
+    if(!workout)continue;
+    for(const e of recordedAttempts(user,workout,entry)){
+      if(e.status==='Пропущен'||!e.at||!e.detail)continue;
+      if(!previous.has(e.name)||previous.get(e.name).at<e.at)previous.set(e.name,e);
+    }
+  }
+  const workout=getWorkoutForUser(user,currentId);
+  const items=new Map((workout?.blocks||[]).flatMap(b=>(b.items||[]).map(i=>[String(i.id),i])));
+  for(const node of cardNodes){
+    node.querySelectorAll('.previous-attempt').forEach(p=>p.remove());
+    const item=items.get(node.dataset.itemId);
+    if(!item)continue;
+    const names=new Set([item.name,...RoundTracker.slots(item).map(s=>s.name)]);
+    for(const name of names){
+      const e=previous.get(name);if(!e)continue;
+      const p=document.createElement('p');p.className='previous-attempt rt-info';
+      p.textContent='Прошлый раз · '+new Date(e.at).toLocaleDateString('ru')+' · '+name+' · '+e.detail;
+      node.append(p);
+    }
+  }
+}
+function skipCurrentSet(){
+  const ctx=window.__setEditCtx;
+  if(!ctx||isWorkoutLocked())return;
+  const container=Array.from(document.querySelectorAll('#main-content [data-item-id]')).find(el=>el.dataset.itemId===String(ctx.itemId));
+  const set=container?.querySelectorAll('.set')[ctx.setIdx];if(!set)return;
+  const note=document.getElementById('se-note').value.trim();
+  closeSetEditModal();
+  set.classList.remove('done');set.dataset.skip=JSON.stringify({at:Date.now(),note});
+  set.dataset.outcome='Пропущен';saveCheckState();updateProgress();showToast('Пропуск сохранён');
+}
+
 function getAthleteData(pin){
   var data = {};
   WORKOUTS.forEach(function(w){
@@ -5152,6 +5271,7 @@ function renderAnalytics(){
         (data[w.id] ? renderCoachDayLoad(user, w, data[w.id]) : '') +
         commentHtml +
         (data[w.id] ? RoundTracker.report(st) : '') +
+        (data[w.id]?recordedAttempts(user,getWorkoutForUser(user,w.id),data[w.id]).filter(e=>e.status!=='Выполнен').map(e=>'<p>'+esc(formatAttempt(e))+'</p>').join(''):'') +
         setEditRowsHtml +
         detailsHtml + '</div>';
     }catch(e){ console.error('analytics day:', e); }
